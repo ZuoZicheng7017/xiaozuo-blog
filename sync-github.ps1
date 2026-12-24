@@ -1,6 +1,14 @@
 param([switch]$Watch)
 
 $ErrorActionPreference = 'SilentlyContinue'
+$candidates = @(
+  'C:\Program Files\Git\cmd\git.exe',
+  'C:\Program Files\Git\bin\git.exe',
+  "$env:LOCALAPPDATA\Programs\WorkBuddy\versions\5.13.2\resources\vendor\PortableGit\mingw64\bin\git.exe"
+)
+foreach ($g in $candidates) {
+  if (Test-Path -LiteralPath $g) { $env:PATH = (Split-Path -Parent $g) + ';' + $env:PATH; break }
+}
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $WorkDir = Join-Path $Root '.workbuddy'
 $LogFile = Join-Path $WorkDir 'github-sync.log'
@@ -30,8 +38,8 @@ function Do-Sync {
   & git -C $Root diff --cached --quiet
   if ($LASTEXITCODE -ne 0) {
     $msg = 'auto: ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
-    & git -C $Root commit -m $msg 2>&1 | Out-Null
-    if ($LASTEXITCODE -ne 0) { Log 'commit failed'; return $false }
+    $cout = & git -C $Root commit -m $msg 2>&1
+    if ($LASTEXITCODE -ne 0) { Log ('commit failed: ' + ($cout -join ' ')); return $false }
     Log ('committed ' + $msg)
   }
   $out = & git -C $Root push origin HEAD 2>&1
@@ -68,6 +76,7 @@ try {
     Start-Sleep -Seconds 2
   }
 } finally {
-  Remove-Item -LiteralPath $PidFile -Force -ErrorAction SilentlyContinue
+  $cur = Get-Content -LiteralPath $PidFile -ErrorAction SilentlyContinue
+  if ("$cur" -eq "$PID") { Remove-Item -LiteralPath $PidFile -Force -ErrorAction SilentlyContinue }
   Log 'watcher stopped'
 }
