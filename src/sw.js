@@ -1,8 +1,12 @@
 /* 小左爱装机 · 离线阅读
    ────────────────────────────────────────────────────────────────
-   network-first：有网时永远走网络拿最新页面，顺手存一份；断网才用缓存。
-   文章是 PHP 现场拼的，改一次就变一次，绝不能让旧缓存把新文章卡住 ——
-   所以这里不用 cache-first，也不预缓存整站。
+   v3：只接管「页面导航」，不再拦截图片 / CSS / JS。
+
+   v2 把所有 GET 都 network-first 塞进 Cache Storage，每次打开页面都要
+   clone 整页 HTML、读写索引、逐张重写静态资源缓存，在线浏览平白多出
+   一串存储 IO，明显拖慢翻页手感。静态资源本来就有 HTTP 强缓存
+   （CSS/JS 一年 immutable、图片 30 天），交给浏览器自己管最快；
+   Service Worker 只负责「文章页面断网也能翻」这一件事。
 
    另存一份「已缓存页面清单」（最多 80 条），断网打开没存过的页面时，
    兜底页会列出已经缓存过的文章，点一下就能读。
@@ -10,9 +14,14 @@
    不缓存：接口 / 后台 / 数据目录 / 评论 / Markdown 下载 / 带查询串的地址 /
    feed 和 sitemap。这些要么要实时，要么带密钥，存下来反而会出错。 */
 
-var CACHE = "xz-offline-v2";
+var CACHE = "xz-offline-v3";
 var INDEX = "xz-cached-list";
 var LIMIT = 80;
+var SAVE_GAP = 60000;   // 同一页 60 秒内不重复写缓存
+var PRUNE_GAP = 3000;   // 索引整理至少隔 3 秒一次
+var lastSaved = {};
+var lastPrune = 0;
+var pending = [];
 
 self.addEventListener("install", function () {
   self.skipWaiting();
@@ -22,7 +31,7 @@ self.addEventListener("activate", function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
       return Promise.all(keys.filter(function (k) {
-        return k.indexOf("xz-offline-") === 0 && k !== CACHE;
+        return (k.indexOf("xz-offline-") === 0 && k !== CACHE) || k === INDEX;
       }).map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); })
   );
@@ -30,6 +39,8 @@ self.addEventListener("activate", function (e) {
 
 function cacheable(url, req) {
   if (req.method !== "GET") return false;
+  // 只接管页面导航，静态资源一律走浏览器 HTTP 缓存
+  if (req.mode !== "navigate") return false;
   if (url.origin !== self.location.origin) return false;
   var p = url.pathname;
   if (p.indexOf("/api/") === 0 || p.indexOf("/zuocheng/") === 0 ||
@@ -56,10 +67,20 @@ function saveIndex(list) {
 }
 
 function pruneIndex(u, title) {
+  var now = Date.now();
+  lastSaved[u] = now;
+  pending.unshift({ u: u, t: now, title: title || u });
+  // 连环翻页时把多次索引读写合并成一次，避免每页都多两轮 Cache Storage IO
+  if (now - lastPrune < PRUNE_GAP) return Promise.resolve();
+  lastPrune = now;
+  var batch = pending;
+  pending = [];
   return loadIndex().then(function (list) {
     if (!Array.isArray(list)) list = [];
-    list = list.filter(function (x) { return x && x.u !== u; });
-    list.unshift({ u: u, t: Date.now(), title: title || u });
+    var seen = {};
+    batch.forEach(function (x) { seen[x.u] = true; });
+    list = list.filter(function (x) { return x && !seen[x.u]; });
+    list = batch.concat(list);
     var dropped = list.slice(LIMIT);
     list = list.slice(0, LIMIT);
     return saveIndex(list).then(function () {
@@ -103,23 +124,23 @@ self.addEventListener("fetch", function (e) {
 
   e.respondWith(
     fetch(req).then(function (res) {
+      // 304 由浏览器自己用本地缓存处理，SW 不重复写盘
       if (res && res.status === 200 && res.type === "basic") {
-        var copy = res.clone();
-        var isDoc = (res.headers.get("Content-Type") || "").indexOf("text/html") !== -1;
-        if (isDoc) {
+        var now = Date.now();
+        var u = url.pathname;
+        var skip = lastSaved[u] && now - lastSaved[u] < SAVE_GAP;
+        if (!skip && (res.headers.get("Content-Type") || "").indexOf("text/html") !== -1) {
+          var copy = res.clone();
           copy.text().then(function (html) {
             var m = /<title[^>]*>([^<]+)<\/title>/i.exec(html);
-            var title = m ? m[1].trim() : url.pathname;
+            var title = m ? m[1].trim() : u;
             var saved = new Response(html, {
               status: 200,
               headers: { "Content-Type": "text/html; charset=utf-8" }
             });
             return caches.open(CACHE).then(function (c) { return c.put(req, saved); })
-              .then(function () { return pruneIndex(url.pathname, title); });
+              .then(function () { return pruneIndex(u, title); });
           }).catch(function () {});
-        } else {
-          caches.open(CACHE).then(function (c) { return c.put(req, copy); })
-            .catch(function () {});
         }
       }
       return res;

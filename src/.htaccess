@@ -4,6 +4,10 @@
 Options -Indexes
 DirectoryIndex index.php index.html
 
+# 不让 Apache 自动给 PHP 挂 ETag / Last-Modified：
+# 前台页面的 ETag 由 inc/tpl.php 按内容签名自己算，避免共享主机验证器不准
+FileETag None
+
 ErrorDocument 404 /404.php
 
 <IfModule mod_negotiation.c>
@@ -13,6 +17,9 @@ ErrorDocument 404 /404.php
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
+
+  # 给后台打标：响应头单独设 no-store，前台 PHP 则自己输出可 304 的缓存头
+  RewriteRule ^zuocheng/ - [E=XZ_ADMIN:1]
 
   # 强制 HTTPS：主机开好 SSL 后生效。若在本地 HTTP 调试，临时注释下面两行。
   RewriteCond %{HTTPS} !=on
@@ -104,9 +111,8 @@ AddDefaultCharset UTF-8
   Header set Content-Security-Policy "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
   # HTTPS 已全站启用，开启 HSTS（不写 includeSubDomains，避免将来开子域名没 SSL 时被锁死）
   Header set Strict-Transport-Security "max-age=31536000"
-  <FilesMatch "\.php$">
-    Header set Cache-Control "private, max-age=0, must-revalidate"
-  </FilesMatch>
+  # 后台页面、接口绝不进浏览器或代理缓存；前台页面由 PHP 输出内容签名 ETag 与 304
+  Header set Cache-Control "private, no-store, must-revalidate" env=XZ_ADMIN
   # 样式和脚本的地址里带着内容指纹（?v=哈希），文件一改地址就变，
   # 所以可以放心让浏览器一年内连问都不问一次
   <FilesMatch "\.(css|js)$">

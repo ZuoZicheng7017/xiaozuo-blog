@@ -86,6 +86,11 @@ function cover_photo(string $slug): string
  */
 function cover_url(string $slug, bool $ver = true): string
 {
+    static $memo = [];
+    $key = $slug . '|' . ($ver ? '1' : '0');
+    if (isset($memo[$key])) {
+        return $memo[$key];
+    }
     $f = cover_file($slug);
     if ($f === '') {
         $f = $slug . '.svg';
@@ -97,7 +102,7 @@ function cover_url(string $slug, bool $ver = true): string
             $url .= '?v=' . substr((string)$t, -6);
         }
     }
-    return $url;
+    return $memo[$key] = $url;
 }
 
 /* ---------------------------------------------------------------- 缩略档位
@@ -168,6 +173,11 @@ function cover_drop_thumbs(string $slug): void
  */
 function cover_srcset(string $slug, string $p = ''): string
 {
+    static $memo = [];
+    $key = $slug . '|' . $p;
+    if (isset($memo[$key])) {
+        return $memo[$key];
+    }
     $photo = cover_photo($slug);
     if ($photo === '') {
         return '';
@@ -188,7 +198,7 @@ function cover_srcset(string $slug, string $p = ''): string
         $out[] = $p . 'assets/covers/' . $name . ($v > 0 ? '?v=' . substr((string) $v, -6) : '')
             . ' ' . $w . 'w';
     }
-    return implode(', ', $out);
+    return $memo[$key] = implode(', ', $out);
 }
 
 /**

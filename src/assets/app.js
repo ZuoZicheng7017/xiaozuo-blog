@@ -111,25 +111,34 @@
       setTimeout(function () { location.href = href; }, 180);
     }, false);
 
-    /* 悬停即预取：点下去时目标页往往已经在缓存里，退场那 180ms 就不是白等 */
+    /* 悬停预取：略微延迟并限流，鼠标扫过导航不会连发一串整页请求抢带宽 */
     var conn = navigator.connection;
     if (conn && (conn.saveData || /(^|-)2g$/.test(conn.effectiveType || ""))) return;
     var seen = {};
-    function prefetch(a) {
-      if (!usable(a)) return;
-      var u = a.href.split("#")[0];
-      if (seen[u]) return;
+    var busy = 0;
+    var hoverTimer = 0;
+    function prefetch(u) {
+      if (seen[u] || busy >= 1 || d.visibilityState !== "visible") return;
       seen[u] = 1;
+      busy++;
       var l = d.createElement("link");
       l.rel = "prefetch";
       l.href = u;
       l.as = "document";
+      var done = false;
+      function finish() { if (done) return; done = true; busy = Math.max(0, busy - 1); }
+      l.onload = l.onerror = finish;
       d.head.appendChild(l);
+      setTimeout(finish, 4000);
     }
     d.addEventListener("pointerover", function (e) {
       var t = e.target;
       var a = t && t.closest ? t.closest("a[href]") : null;
-      if (a) prefetch(a);
+      if (!usable(a)) return;
+      var u = a.href.split("#")[0];
+      if (/\?|\/zuocheng\/|\/api\/|\/comments\/|\.md$/i.test(u)) return;
+      clearTimeout(hoverTimer);
+      hoverTimer = setTimeout(function () { prefetch(u); }, 90);
     }, { passive: true });
   })();
 

@@ -77,12 +77,63 @@ function mark(int $sz = 30): string
         . '</svg>';
 }
 
-/** 静态资源带内容指纹：文件改过地址就变，浏览器不会拿旧的 */
+/** 静态资源带内容指纹：文件改过地址就变，浏览器不会拿旧的。
+    用修改时间 + 大小代替 md5_file，省掉每次请求读一遍 CSS/JS 的磁盘 IO。 */
 function asset(string $p, string $name): string
 {
     $f = SITE_ROOT . '/assets/' . $name;
-    $v = is_file($f) ? substr(md5_file($f), 0, 8) : '0';
+    if (is_file($f)) {
+        $v = substr((string) (int) @filemtime($f), -6) . '-' . (int) @filesize($f);
+    } else {
+        $v = '0';
+    }
     return $p . 'assets/' . $name . '?v=' . $v;
+}
+
+/**
+ * 页面内容签名：给前台动态页生成准确的 ETag。
+ *
+ * 以前为了避免「删了刷新又有了」，所有动态页都强制 no-cache 并抹掉 ETag，
+ * 代价是每次点开页面都要完整重传一遍 HTML —— 在境外共享主机上，这一步
+ * 往往比 PHP 渲染本身慢得多。现在改由站点自己按「真正影响 HTML 的文件」
+ * 算签名：内容一变签名就变，不会端出旧页；内容没变就回 304，只传几十字节。
+ *
+ * 故意不把 stats.json 算进来：阅读数每访问一篇就 +1，算进来会让文章页永远
+ * 304 不了。阅读数/点赞数本来就是次要信息，前端交互时会自行更新。
+ */
+function page_etag_sig(): string
+{
+    $parts = [
+        $_SERVER['SCRIPT_NAME'] ?? '',
+        $_SERVER['REQUEST_URI'] ?? '',
+        posts_sig(),   // 文章、站点日志、碎碎念、隐藏名单，复用 posts6 的签名
+        // 定时发布到点后 posts6 缓存最多晚 10 分钟失效，跟它的 TTL 对齐
+        (string) intdiv(time(), 600),
+        // 只读已有会话，不为了算签名额外启动 session、给访客发 cookie
+        (session_status() === PHP_SESSION_ACTIVE && !empty($_SESSION['ok'])) ? 'login' : 'guest',
+    ];
+    $files = array_merge(
+        [
+            DATA_DIR . '/links.json',
+            DATA_DIR . '/queries.json',
+            SITE_ROOT . '/comments/data.json',
+            SITE_ROOT . '/assets/style.css',
+            SITE_ROOT . '/assets/app.js',
+            SITE_ROOT . '/assets/player.js',
+            SITE_ROOT . '/assets/fx.js',
+            SITE_ROOT . '/assets/qrcode.min.js',
+            SITE_ROOT . '/sw.js',
+        ],
+        glob(SITE_ROOT . '/assets/covers/*') ?: []
+    );
+    foreach ($files as $f) {
+        if (is_file($f)) {
+            $parts[] = basename(dirname($f)) . '/' . basename($f) . ':'
+                . (int) @filemtime($f) . ':' . (int) @filesize($f);
+        }
+    }
+    sort($parts);
+    return md5(implode('|', $parts));
 }
 
 function title_html(string $t): string
@@ -131,13 +182,23 @@ function head(string $title, string $desc, string $p = '', string $ogtype = 'web
               ?array $ld = null, ?string $path = '', bool $noindex = false,
               ?string $ogimg = null, ?array $ogextra = null): string
 {
-    // 页面内容是现读现渲染的，删文章、改标题之后下一次请求就该是新的。
-    // 但共享主机会给动态页面自动挂 ETag / Last-Modified，浏览器带条件请求过去
-    // 拿到 304，用的还是本地那份旧 HTML —— 表现就是「删了刷新又有了」。
-    // 去掉验证器 + no-cache：每次都必须重新拿，缓存只用来做前进后退。
+    // 用自己算的内容签名 ETag 替代共享主机自动挂的验证器：
+    // 改文章、删文章、改友链/评论/日志都会让签名变化，不会出现「删了刷新又有了」；
+    // 内容没变时直接 304，跨境访问省下整页 HTML 的重传。
     if (!headers_sent()) {
-        header('Cache-Control: no-cache, must-revalidate, max-age=0');
-        header_remove('ETag');
+        $etag = '"' . page_etag_sig() . '"';
+        $logged = session_status() === PHP_SESSION_ACTIVE && !empty($_SESSION['ok']);
+        // 登录态页面可能带「编辑这篇」，只允许浏览器自己缓存，不进共享代理
+        $cc = ($logged ? 'private' : 'public') . ', max-age=0, must-revalidate';
+        $inm = (string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? '');
+        if ($inm !== '' && str_contains($inm, $etag)) {
+            http_response_code(304);
+            header('ETag: ' . $etag);
+            header('Cache-Control: ' . $cc);
+            exit;
+        }
+        header('ETag: ' . $etag);
+        header('Cache-Control: ' . $cc);
         header_remove('Last-Modified');
     }
 
