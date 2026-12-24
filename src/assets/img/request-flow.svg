@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" width="1200" height="400" role="img" aria-label="一次页面请求的路径：网址被 .htaccess 改写成 controller，controller 读 markdown，模板套版后输出">
+  <rect width="1200" height="400" fill="#f8fafb"/>
+
+  <text x="40" y="62" font-family="system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="24" font-weight="650" fill="#102029">一次页面请求</text>
+  <text x="40" y="92" font-family="system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="14" fill="#6b7a86">没有构建，没有缓存要清，没有第二次往返</text>
+  <rect x="40" y="108" width="46" height="3" rx="1.5" fill="#1199c4"/>
+
+  <!-- 01 -->
+  <rect x="40" y="152" width="250" height="132" rx="12" fill="#ffffff" stroke="#e3eaee"/>
+  <text x="64" y="184" font-family="ui-monospace, Consolas, monospace" font-size="12" fill="#1199c4" letter-spacing="1.2">01</text>
+  <text x="64" y="214" font-family="system-ui, 'Microsoft YaHei', sans-serif" font-size="16" font-weight="650" fill="#102029">浏览器发来请求</text>
+  <text x="64" y="242" font-family="ui-monospace, Consolas, monospace" font-size="12.5" fill="#6b7a86">/posts/xxx.html</text>
+  <text x="64" y="266" font-family="system-ui, 'Microsoft YaHei', sans-serif" font-size="12.5" fill="#8b98a2">地址照旧是 .html</text>
+
+  <!-- 02 -->
+  <rect x="330" y="152" width="250" height="132" rx="12" fill="#ffffff" stroke="#e3eaee"/>
+  <text x="354" y="184" font-family="ui-monospace, Consolas, monospace" font-size="12" fill="#1199c4" letter-spacing="1.2">02</text>
+  <text x="354" y="214" font-family="system-ui, 'Microsoft YaHei', sans-serif" font-size="16" font-weight="650" fill="#102029">.htaccess 改写</text>
+  <text x="354" y="242" font-family="ui-monospace, Consolas, monospace" font-size="12.5" fill="#6b7a86">→ post.php?slug=xxx</text>
+  <text x="354" y="266" font-family="system-ui, 'Microsoft YaHei', sans-serif" font-size="12.5" fill="#8b98a2">顺便挡住 inc/ content/ data/</text>
+
+  <!-- 03 -->
+  <rect x="620" y="152" width="250" height="132" rx="12" fill="#ffffff" stroke="#e3eaee"/>
+  <text x="644" y="184" font-family="ui-monospace, Consolas, monospace" font-size="12" fill="#1199c4" letter-spacing="1.2">03</text>
+  <text x="644" y="214" font-family="system-ui, 'Microsoft YaHei', sans-serif" font-size="16" font-weight="650" fill="#102029">读 md，转成 HTML</text>
+  <text x="644" y="242" font-family="ui-monospace, Consolas, monospace" font-size="12.5" fill="#6b7a86">content/xxx.md</text>
+  <text x="644" y="266" font-family="system-ui, 'Microsoft YaHei', sans-serif" font-size="12.5" fill="#8b98a2">现读现渲染，不存缓存</text>
+
+  <!-- 04 -->
+  <rect x="910" y="152" width="250" height="132" rx="12" fill="#ffffff" stroke="#1199c4" stroke-width="1.5"/>
+  <text x="934" y="184" font-family="ui-monospace, Consolas, monospace" font-size="12" fill="#1199c4" letter-spacing="1.2">04</text>
+  <text x="934" y="214" font-family="system-ui, 'Microsoft YaHei', sans-serif" font-size="16" font-weight="650" fill="#102029">套版输出</text>
+  <text x="934" y="242" font-family="ui-monospace, Consolas, monospace" font-size="12.5" fill="#6b7a86">tpl.php</text>
+  <text x="934" y="266" font-family="system-ui, 'Microsoft YaHei', sans-serif" font-size="12.5" fill="#8b98a2">顶栏、左栏、右栏目录</text>
+
+  <!-- 连接箭头 -->
+  <g stroke="#b9c9d3" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M296 218h20"/>
+    <path d="M310 212l7 6-7 6"/>
+    <path d="M586 218h20"/>
+    <path d="M600 212l7 6-7 6"/>
+    <path d="M876 218h20"/>
+    <path d="M890 212l7 6-7 6"/>
+  </g>
+
+  <text x="40" y="330" font-family="system-ui, 'Microsoft YaHei', sans-serif" font-size="13" fill="#8b98a2">数据库、Redis、Node 进程一个都没有；这一整条路，就是一次普通的 PHP 请求。</text>
+</svg>

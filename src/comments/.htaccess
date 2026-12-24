@@ -1,0 +1,15 @@
+# 数据文件不允许直接访问，只能经 api.php 读写
+<FilesMatch "^(data\.json|data\.json\.tmp|data\.lock)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+# 接口只接受同源调用，减少被外部页面刷的可能
+<IfModule mod_headers.c>
+  Header set X-Frame-Options "SAMEORIGIN"
+</IfModule>

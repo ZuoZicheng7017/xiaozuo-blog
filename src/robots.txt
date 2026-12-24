@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /zuocheng/
+Disallow: /inc/
+Disallow: /content/
+Disallow: /data/
+Disallow: /404.html
+
+Sitemap: https://xiaozuo.wuaze.com/sitemap.xml

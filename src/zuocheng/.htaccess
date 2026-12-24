@@ -1,0 +1,7 @@
+# 后台只给站长用，不进搜索引擎
+<IfModule mod_headers.c>
+  Header set X-Robots-Tag "noindex, nofollow, noarchive"
+</IfModule>
+
+# 目录列表关掉（根配置已有，这里兜一层）
+Options -Indexes

@@ -1,0 +1,30 @@
+# Local deployment packages and backups
+/*.zip
+*.zip.bak
+
+# Local scratch copies of articles and test images (canonical copies live in src/)
+/content/
+/assets/
+
+# WorkBuddy workspace data and sync logs
+.workbuddy/
+
+# Runtime secrets, visitor data and caches (never publish)
+/src/data/auth.php
+/src/data/cmt-key.txt
+/src/data/indexnow.key
+/src/data/_indexnow.log
+/src/data/_last-backup.zip
+/src/data/_auto/
+/src/data/cache/
+/src/data/queries.json
+/src/data/stats.json
+/src/data/throttle.json
+/src/data/views-daily.json
+/src/comments/data.json
+
+# OS / editor temp files
+.DS_Store
+Thumbs.db
+*~
+*.tmp
