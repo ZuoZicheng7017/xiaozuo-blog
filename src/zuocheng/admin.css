@@ -852,3 +852,42 @@ html[data-theme="dark"] .diff__l.is-add { color: #8ce6a8; }
   .cal__hd span { padding: 8px 4px; text-align: center; }
   .cal__item span { font-size: 11px; }
 }
+
+/* 改密码 / 导入 / 友链管理共用的卡片表单 */
+.acard {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r);
+  padding: 20px 22px; margin-top: 16px;
+}
+.apwd { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.apwd .afield { width: min(420px, 100%); }
+.apwd button[type="submit"] { align-self: flex-start; }
+.apwd__tip { margin-top: 14px; font-size: 12px; color: var(--ink-3); }
+.apwd__tip code { font: 400 11.5px/1.5 var(--mono); background: var(--card-2); padding: 1px 4px; border-radius: 3px; }
+.acheck { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
+.acheck input { accent-color: var(--info); }
+
+/* 文章列表分页 */
+.apager { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 14px 0 10px; }
+.apager a, .apager span {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 30px; height: 30px; padding: 0 9px;
+  border: 1px solid var(--line); border-radius: var(--r-xs);
+  background: var(--card); color: var(--ink-2); font-size: 12.5px; text-decoration: none;
+}
+.apager a:hover { border-color: var(--info); color: var(--info); }
+.apager .is-on { background: var(--info); border-color: var(--info); color: #fff; font-weight: 650; }
+.apager__n { margin-left: auto; border: 0; background: none; color: var(--ink-3); font-size: 12px; }
+
+/* 编辑页预览里的提示块与折叠块 */
+.mdprev .callout {
+  padding: 10px 13px; border-radius: var(--r-xs);
+  border: 1px solid var(--line); border-left: 3px solid var(--info);
+  background: rgba(17, 153, 196, .07);
+}
+.mdprev .callout__h { margin: 0 0 4px; font-size: 11.5px; font-weight: 700; color: var(--info); }
+.mdprev .callout--tip { border-left-color: var(--ok); background: rgba(26, 158, 108, .08); }
+.mdprev .callout--warning, .mdprev .callout--caution { border-left-color: var(--warn); background: rgba(196, 125, 23, .09); }
+.mdprev .callout--important { border-left-color: var(--err); background: rgba(217, 83, 79, .08); }
+.mdprev .fold { padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--r-xs); background: var(--card-2); }
+.mdprev .fold > summary { cursor: pointer; font-weight: 600; }
+.mdprev .fold > p { margin-top: 8px; }

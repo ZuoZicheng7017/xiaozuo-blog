@@ -97,6 +97,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
     if ($done > 0) {
         cmt_save($DATA, $all);
+        audit_log('comment', '审核处理 ' . $done . ' 条评论');
         adm_flash(['ok' => true, 'msg' => '处理了 ' . $done . ' 条。']);
     } else {
         adm_flash(['ok' => false, 'msg' => '没有选中任何评论。']);
@@ -107,7 +108,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 /* ---------------------------------------------------------------- 取数 */
 $counts = cmt_counts($all);
 
-$titles = [];
+$titles = ['guestbook' => '留言板'];
 foreach (posts_index(true) as $p) {
     $titles[$p['slug']] = $p['title'];
 }
@@ -140,8 +141,10 @@ foreach ($rows as $r) {
     $id = (int) $c['id'];
 
     $art = isset($titles[$r['slug']])
-        ? '<a href="../posts/' . rawurlencode($r['slug']) . '.html" target="_blank" rel="noopener">《'
-          . e($titles[$r['slug']]) . '》</a>'
+        ? '<a href="' . ($r['slug'] === 'guestbook'
+            ? '../guestbook.html'
+            : '../posts/' . rawurlencode($r['slug']) . '.html')
+          . '" target="_blank" rel="noopener">《' . e($titles[$r['slug']]) . '》</a>'
         : '<span class="cmtadm__gone">《' . e($r['slug']) . '》已删除</span>';
 
     $why = (string) ($c['why'] ?? '');

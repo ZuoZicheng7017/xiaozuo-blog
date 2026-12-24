@@ -242,7 +242,8 @@ function topbar(string $p = '', string $cur = ''): string
 {
     $nav = [['index.html', '首页', 'home'], ['categories.html', '分类', 'cat'],
             ['tags.html', '标签', 'tag'], ['archive.html', '归档', 'arch'],
-            ['updates.html', '更新', 'log'], ['about.html', '关于', 'about']];
+            ['updates.html', '更新', 'log'], ['links.html', '友链', 'links'],
+            ['guestbook.html', '留言', 'guestbook'], ['about.html', '关于', 'about']];
     $links = [];
     foreach ($nav as [$h, $t, $k]) {
         $links[] = '<a href="' . $p . $h . '"' . is_on($k, $cur) . '>' . $t . '</a>';
@@ -283,6 +284,8 @@ function nav_items(string $p, string $cur, array $sum): string
             ['tags.html', '标签', 'tag', (string)count($sum['tags']), 'tag'],
             ['archive.html', '归档', 'arch', (string)$sum['total'], 'arch'],
             ['updates.html', '站点更新', 'spark', '', 'log'],
+            ['links.html', '友链', 'link', '', 'links'],
+            ['guestbook.html', '留言板', 'pen', '', 'guestbook'],
             ['about.html', '关于本站', 'user', '', 'about']];
     $out = [];
     foreach ($nav as [$h, $t, $ic, $n, $k]) {
@@ -656,6 +659,10 @@ function footer(string $p, array $sum): string
     <a href="' . $p . 'about.html">关于本站</a>
     <i>|</i>
     <a href="' . $p . 'notes.html">碎碎念</a>
+    <i>|</i>
+    <a href="' . $p . 'links.html">友链</a>
+    <i>|</i>
+    <a href="' . $p . 'guestbook.html">留言板</a>
     <i>|</i>
     <a href="' . $p . 'feed.xml" type="application/rss+xml">RSS 订阅</a>
     <i>|</i>

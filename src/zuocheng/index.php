@@ -32,9 +32,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         if ($wait > 0) {
             $err = '连续输错太多次，等 ' . $wait . ' 秒再试。';
         } elseif (auth_login((string)($_POST['pass'] ?? ''))) {
+            audit_log('login', '后台登录成功');
             adm_redirect('index.php');
         } else {
             auth_throttle_hit(false);
+            audit_log('login_fail', '后台密码输错');
             $err = '密码不对。';
         }
     } elseif ($act === 'indexnow' && auth_logged() && csrf_ok()) {
@@ -43,6 +45,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         foreach (posts_summary()['posts'] as $p) {
             $push[] = DOMAIN . '/posts/' . $p['slug'] . '.html';
         }
+        audit_log('indexnow', '手动推送收录 ' . count($push) . ' 个地址');
         $ok   = indexnow_ping($push, true);
         $last = indexnow_last();
         baidu_push($push);
@@ -80,6 +83,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             posts_flush();
             @unlink(cover_path($slug));
             @unlink(SITE_ROOT . '/assets/og/' . $slug . '.png');
+            audit_log('delete', '删除文章 ' . $slug);
             adm_flash(['ok' => true, 'msg' => '已删除《' . $slug . '》：文件、封面、分享图都清掉了。']);
         } else {
             $why = is_writable(dirname($f))
@@ -88,6 +92,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             // 删不动就从站点层面摘掉：写进 data/hidden.json，前台各页立刻看不到
             if (posts_hide($slug, true)) {
                 posts_flush();
+                audit_log('delete', '隐藏文章 ' . $slug . '（' . $why . '）');
                 adm_flash(['ok' => true, 'msg' => '文件没删掉（' . $why . '），已先从站点隐藏：首页、归档、标签、搜索都不再出现，原来的链接会 404。要用 FTP 彻底删 content/' . $slug . '.md 也行；想放回来点「恢复」。']);
             } else {
                 adm_flash(['ok' => false, 'msg' => '删不掉也隐藏不了：' . $why . '，data/ 目录也写不进去。只能上 FTP 删 content/' . $slug . '.md。']);
@@ -98,6 +103,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $slug = (string)($_POST['slug'] ?? '');
         if (preg_match('/^[A-Za-z0-9_-]+$/', $slug) && posts_hide($slug, false)) {
             posts_flush();
+            audit_log('unhide', '恢复显示 ' . $slug);
             adm_flash(['ok' => true, 'msg' => '《' . $slug . '》已恢复显示。']);
         } else {
             adm_flash(['ok' => false, 'msg' => '没恢复成功，data/ 目录可能不可写。']);
@@ -130,6 +136,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 adm_flash(['ok' => false, 'msg' => '选中的文章文件都不在了。']);
                 adm_redirect('index.php');
             }
+            audit_log('bulk', '导出 ' . count($files) . ' 篇 Markdown');
             $zip = zip_build($files);
             header('Content-Type: application/zip');
             header('Content-Disposition: attachment; filename="xiaozuo-posts-' . date('Ymd-Hi') . '.zip"');
@@ -209,6 +216,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         } else {
             $note = '不认识的批量操作。';
         }
+        audit_log('bulk', $op . ' · ' . count($pick) . ' 篇 · ' . $note);
         adm_flash(['ok' => $done > 0, 'msg' => $note]);
         adm_redirect('index.php');
     }
@@ -271,9 +279,10 @@ if (!is_writable(SITE_ROOT . '/assets/covers')) {
 
 // ---------------------------------------------------------------- 筛选
 // 文章多起来以后，列表得能搜。全部在 PHP 里过滤，不依赖 JS。
-$fq   = trim((string)($_GET['q'] ?? ''));
-$fst  = (string)($_GET['st'] ?? '');
-$fcat = (string)($_GET['cat'] ?? '');
+$fq    = trim((string)($_GET['q'] ?? ''));
+$fst   = (string)($_GET['st'] ?? '');
+$fcat  = (string)($_GET['cat'] ?? '');
+$fsort = (string)($_GET['sort'] ?? 'date');
 $shown = $posts;
 if ($fq !== '') {
     $needle = mb_strtolower($fq);
@@ -294,7 +303,23 @@ if ($fst === 'pub') {
 if ($fcat !== '' && isset(CATS[$fcat])) {
     $shown = array_values(array_filter($shown, fn($p) => $p['cat'] === $fcat));
 }
-$filtered = ($fq !== '' || $fst !== '' || $fcat !== '');
+$filtered = ($fq !== '' || $fst !== '' || $fcat !== '' || $fsort !== 'date');
+
+if ($fsort === 'views' || $fsort === 'likes') {
+    $key = $fsort === 'views' ? 'v' : 'l';
+    usort($shown, static function ($a, $b) use ($views, $key) {
+        $va = (int) ($views[$a['slug']][$key] ?? 0);
+        $vb = (int) ($views[$b['slug']][$key] ?? 0);
+        return $vb !== $va ? $vb <=> $va : ($b['at'] <=> $a['at']);
+    });
+}
+
+// 分页：每页 20 篇，批量操作只作用于当前页勾中的行
+$per   = 20;
+$total = count($shown);
+$pages = max(1, (int) ceil($total / $per));
+$page  = min($pages, max(1, (int) ($_GET['page'] ?? 1)));
+$shown = array_slice($shown, ($page - 1) * $per, $per);
 
 $rows = '';
 foreach ($shown as $p) {
@@ -357,16 +382,41 @@ $bulkCatOpts = '';
 foreach (array_keys(CATS) as $c) {
     $bulkCatOpts .= '<option value="' . e($c) . '">' . e($c) . '</option>';
 }
+$sortOpts = '';
+foreach (['date' => '按日期', 'views' => '按阅读', 'likes' => '按点赞'] as $v => $t) {
+    $sortOpts .= '<option value="' . $v . '"' . ($fsort === $v ? ' selected' : '') . '>' . $t . '</option>';
+}
 $filterBar = '<form class="afilter" method="get" action="index.php">
     <input type="search" name="q" value="' . e($fq) . '" placeholder="搜标题、网址名、标签" aria-label="搜索文章">
     <select name="st" aria-label="状态">' . $stOpts . '</select>
     <select name="cat" aria-label="分类">' . $catOpts . '</select>
+    <select name="sort" aria-label="排序">' . $sortOpts . '</select>
     <button class="abtn abtn--ghost" type="submit">筛选</button>'
     . ($filtered ? '<a class="afilter__clear" href="index.php">清除</a>' : '')
     . '<span class="afilter__n">' . ($filtered
-        ? '筛出 ' . count($shown) . ' / ' . count($posts) . ' 篇'
+        ? '筛出 ' . $total . ' / ' . count($posts) . ' 篇'
         : '共 ' . count($posts) . ' 篇') . '</span>
   </form>';
+
+$qs = http_build_query(array_filter([
+    'q' => $fq, 'st' => $fst, 'cat' => $fcat, 'sort' => $fsort === 'date' ? '' : $fsort,
+], static fn($v) => $v !== ''));
+$pager = '';
+if ($pages > 1) {
+    $pager = '<nav class="apager" aria-label="文章分页">';
+    if ($page > 1) {
+        $pager .= '<a href="index.php?' . ($qs !== '' ? $qs . '&' : '') . 'page=' . ($page - 1) . '">上一页</a>';
+    }
+    for ($p = 1; $p <= $pages; $p++) {
+        $pager .= $p === $page
+            ? '<span class="is-on">' . $p . '</span>'
+            : '<a href="index.php?' . ($qs !== '' ? $qs . '&' : '') . 'page=' . $p . '">' . $p . '</a>';
+    }
+    if ($page < $pages) {
+        $pager .= '<a href="index.php?' . ($qs !== '' ? $qs . '&' : '') . 'page=' . ($page + 1) . '">下一页</a>';
+    }
+    $pager .= '<span class="apager__n">第 ' . $page . ' / ' . $pages . ' 页</span></nav>';
+}
 
 echo adm_top('文章', 'list')
     . '<div class="ahead">
@@ -376,6 +426,7 @@ echo adm_top('文章', 'list')
       . '写完保存就出现在站点上，不用重新上传。</p>
     </div>
     <div class="ahead__act">
+      <a class="abtn abtn--ghost" href="import.php" title="批量上传 Markdown 或 zip 导入文章">导入 MD</a>
       <a class="abtn abtn--ghost" href="calendar.php" title="按月查看发布与定时排期">发布日历</a>
       <a class="abtn abtn--ghost" href="health.php" title="只读检查目录权限、备份、登录失败记录等">站点体检</a>
       <a class="abtn abtn--ghost" href="restore.php" title="导出备份，或把以前导出的 zip 传回来恢复">备份与恢复</a>
@@ -402,6 +453,7 @@ echo '<div class="atablewrap"><table class="atable atable--posts">
   <thead><tr><th class="cpick"><input type="checkbox" data-pick-all aria-label="全选"></th><th>状态</th><th>标题</th><th>分类</th><th>日期</th><th>阅读</th><th>赞</th><th>操作</th></tr></thead>
   <tbody>' . $rows . '</tbody>
 </table></div>'
+    . $pager
     . '<form class="abulk abulk--foot" method="post" action="index.php" data-bulk-form>
   <input type="hidden" name="csrf" value="' . e(csrf_token()) . '">
   <label class="abulk__all"><input type="checkbox" data-pick-all> 全选</label>

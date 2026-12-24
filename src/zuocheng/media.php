@@ -121,6 +121,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             @rmdir($d);
         }
     }
+    if ($gone > 0) {
+        audit_log('media', '清理素材 ' . $gone . ' 张，空出 ' . med_size($freed));
+    }
     $msg = $gone > 0 ? '删掉 ' . $gone . ' 张，空出 ' . med_size($freed) . '。' : '没有删任何文件。';
     if ($skip > 0) {
         $msg .= '另有 ' . $skip . ' 张是一小时内传的，先留着了。';

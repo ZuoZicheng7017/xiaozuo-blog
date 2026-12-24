@@ -1007,6 +1007,48 @@ html[data-theme="dark"] .prose code { background: rgba(43, 184, 230, .15); color
 }
 .prose li.task.is-done { color: var(--ink-2); }
 .prose del { color: var(--ink-3); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+/* 提示块 > [!NOTE] / [!TIP] / [!WARNING] / [!IMPORTANT] / [!CAUTION] */
+.prose .callout {
+  padding: 12px 16px; border-radius: var(--r-sm);
+  border: 1px solid var(--line); border-left: 3px solid var(--info);
+  background: rgba(17, 153, 196, .07); color: var(--ink-2);
+}
+.prose .callout__h {
+  margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: .06em;
+  color: #0d7a9e; text-transform: uppercase;
+}
+.prose .callout p { color: var(--ink-2); }
+.prose .callout--tip    { border-left-color: #2e9e6b; background: rgba(46, 158, 107, .08); }
+.prose .callout--tip .callout__h { color: #1f7d53; }
+.prose .callout--warning,
+.prose .callout--caution { border-left-color: #d98a1c; background: rgba(217, 138, 28, .09); }
+.prose .callout--warning .callout__h,
+.prose .callout--caution .callout__h { color: #a5660d; }
+.prose .callout--important { border-left-color: #c94f6d; background: rgba(201, 79, 109, .08); }
+.prose .callout--important .callout__h { color: #a73a56; }
+html[data-theme="dark"] .prose .callout__h { color: #7fd2ef; }
+html[data-theme="dark"] .prose .callout--tip .callout__h { color: #6fd4a4; }
+html[data-theme="dark"] .prose .callout--warning .callout__h,
+html[data-theme="dark"] .prose .callout--caution .callout__h { color: #f0b45f; }
+html[data-theme="dark"] .prose .callout--important .callout__h { color: #f08ba2; }
+/* 折叠块 <details><summary>…</summary>…</details> */
+.prose .fold {
+  padding: 10px 14px; border: 1px solid var(--line);
+  border-radius: var(--r-sm); background: var(--card-2);
+}
+.prose .fold > summary {
+  cursor: pointer; font-weight: 600; color: var(--ink);
+  list-style: none; display: flex; align-items: center; gap: 8px;
+}
+.prose .fold > summary::-webkit-details-marker { display: none; }
+.prose .fold > summary::before {
+  content: "+"; width: 18px; height: 18px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--line); border-radius: 4px;
+  color: var(--info); font: 700 13px/1 var(--mono);
+}
+.prose .fold[open] > summary::before { content: "−"; }
+.prose .fold > p:not(:first-child) { margin-top: .7em; }
 .prose hr { margin: 2em 0; border: 0; border-top: 1px solid var(--line); }
 .prose table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .prose th, .prose td { padding: 8px 11px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
@@ -3081,3 +3123,32 @@ html[data-theme="dark"] .heat i[data-lv="4"] { background: #6ec8e8; }
 .keys__f { margin-top: 12px; font-size: 11px; color: var(--ink-3); }
 @media (max-width: 480px) { .keys__l kbd { flex-basis: 92px; } }
 @media print { .keys { display: none !important; } }
+
+/* 友链页 */
+@media (max-width: 1180px) {
+  .topbar__nav a { padding: 0 11px; }
+  .topbar__nav a::after { left: 11px; right: 11px; }
+}
+.lkgrid { margin-top: 22px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.lkcard {
+  display: flex; align-items: center; gap: 12px;
+  padding: 13px 14px; border: 1px solid var(--line); border-radius: var(--r-sm);
+  background: var(--card-2); color: var(--ink); text-decoration: none;
+  transition: transform .2s var(--ease-out), border-color .2s;
+}
+.lkcard:hover { transform: translateY(-2px); border-color: var(--info); }
+.lkcard__mark {
+  flex: none; width: 36px; height: 36px; border-radius: 9px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--grad-soft); color: var(--info); font-size: 16px; font-weight: 700;
+}
+.lkcard__tx { min-width: 0; flex: 1; display: block; }
+.lkcard__tx b { display: block; font-size: 13.5px; font-weight: 650; }
+.lkcard__tx em {
+  display: block; margin-top: 2px; font-size: 11.5px; font-style: normal;
+  color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.lkcard > svg { flex: none; color: var(--ink-3); }
+.lkempty, .lkfoot { margin-top: 18px; font-size: 12.5px; color: var(--ink-3); }
+.lkempty a, .lkfoot a { color: var(--info); }
+@media (max-width: 640px) { .lkgrid { grid-template-columns: 1fr; } }

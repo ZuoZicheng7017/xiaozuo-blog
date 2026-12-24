@@ -64,6 +64,40 @@ function auth_login(string $pass): bool
     return true;
 }
 
+/** 登录后修改密码：校验旧密码，原子写回哈希并重建会话 */
+function auth_change_password(string $old, string $new, string $new2): array
+{
+    $c = auth_config();
+    if (!$c || empty($c['hash'])) {
+        return ['ok' => false, 'err' => '还没有设置密码。'];
+    }
+    if (!password_verify($old, (string) $c['hash'])) {
+        return ['ok' => false, 'err' => '旧密码不对。'];
+    }
+    if (mb_strlen($new) < 8) {
+        return ['ok' => false, 'err' => '新密码至少 8 位。'];
+    }
+    if ($new !== $new2) {
+        return ['ok' => false, 'err' => '两次输入的新密码不一样。'];
+    }
+    if (password_verify($new, (string) $c['hash'])) {
+        return ['ok' => false, 'err' => '新密码和旧密码一样，换一个吧。'];
+    }
+    $hash = password_hash($new, PASSWORD_DEFAULT);
+    $php = "<?php\n// 后台密码哈希，删掉这个文件就能重新设置密码\nreturn "
+        . var_export(['hash' => $hash, 'at' => date('c')], true) . ";\n";
+    $tmp = auth_file() . '.' . bin2hex(random_bytes(4)) . '.tmp';
+    if (@file_put_contents($tmp, $php, LOCK_EX) === false || !@rename($tmp, auth_file())) {
+        @unlink($tmp);
+        return ['ok' => false, 'err' => '写不进 data/auth.php，检查 data/ 目录权限（755 或 775）。'];
+    }
+    auth_start();
+    session_regenerate_id(true);
+    $_SESSION['ok'] = true;
+    $_SESSION['t'] = time();
+    return ['ok' => true, 'err' => ''];
+}
+
 function auth_logged(): bool
 {
     auth_start();

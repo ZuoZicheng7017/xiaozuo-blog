@@ -214,6 +214,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     indexnow_async([DOMAIN . '/posts/' . $new_slug . '.html']);
                 }
 
+                audit_log('save', ($is_new ? '新建' : '保存') . '《' . $f['title'] . '》 / ' . $new_slug
+                    . ($renamed ? '（由 ' . $slug . ' 改名）' : ''));
                 if ($renamed) {
                     adm_flash(['ok' => true, 'msg' => '已改名：旧地址 /posts/' . $slug
                         . '.html 会 301 跳到新地址，外链不会断。' . $cover_note . $hide_note . $seo_note]);
@@ -508,6 +510,8 @@ echo adm_top($is_new ? '写新的' : '编辑', $is_new ? 'new' : '')
         <button type="button" class="mdt" data-md="ol" title="有序列表">1. 列表</button>
         <button type="button" class="mdt" data-md="task" title="任务清单">清单</button>
         <button type="button" class="mdt" data-md="quote" title="引用">引用</button>
+        <button type="button" class="mdt" data-md="callout" title="彩色提示块 NOTE/TIP/WARNING">提示块</button>
+        <button type="button" class="mdt" data-md="fold" title="折叠块 details">折叠</button>
         <span class="mdbar__sep"></span>
         <button type="button" class="mdt" data-md="code" title="行内代码">&lt;/&gt;</button>
         <button type="button" class="mdt" data-md="cb" title="代码块">代码块</button>
@@ -555,6 +559,8 @@ echo adm_top($is_new ? '写新的' : '编辑', $is_new ? 'new' : '')
         <div class="mdcheat__row"><code>1. 列表项</code><span>有序列表，写步骤</span><button type="button" data-md="ol">插入</button></div>
         <div class="mdcheat__row"><code>- [ ] 待办项 / - [x] 已完成</code><span>任务清单，只读打勾</span><button type="button" data-md="task">插入</button></div>
         <div class="mdcheat__row"><code>&gt; 引用一句话</code><span>引用或提醒</span><button type="button" data-md="quote">插入</button></div>
+        <div class="mdcheat__row"><code>&gt; [!NOTE] / [!TIP] / [!WARNING]</code><span>彩色提示块，强调注意事项</span><button type="button" data-md="callout">插入</button></div>
+        <div class="mdcheat__row"><code>&lt;details&gt;&lt;summary&gt;标题&lt;/summary&gt;…</code><span>可折叠内容，长配置不占篇幅</span><button type="button" data-md="fold">插入</button></div>
         <div class="mdcheat__row"><code>`代码`</code><span>行内代码 / 命令</span><button type="button" data-md="code">插入</button></div>
         <div class="mdcheat__row"><code>```php ... ```</code><span>代码块，带复制按钮</span><button type="button" data-md="cb">插入</button></div>
         <div class="mdcheat__row"><code>[文字](网址)</code><span>链接</span><button type="button" data-md="link">插入</button></div>

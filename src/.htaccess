@@ -47,6 +47,8 @@ ErrorDocument 404 /404.php
   RewriteRule ^updates\.html$                 updates.php      [L]
   RewriteRule ^about\.html$                   about.php        [L]
   RewriteRule ^notes\.html$                   notes.php        [L]
+  RewriteRule ^links\.html$                   links.php        [L]
+  RewriteRule ^guestbook\.html$               guestbook.php    [L]
   RewriteRule ^search\.html$                  search.php       [L,QSA]
   RewriteRule ^sitemap\.xml$                  sitemap.php      [L]
   RewriteRule ^feed\.xml$                     feed.php         [L]

@@ -417,6 +417,8 @@ if ($method === 'POST' && $err === '') {
 
                     @unlink(rz_stage());
 
+                    audit_log('backup', '恢复备份：新写入 ' . $okNew . ' 个、覆盖 ' . $okOver . ' 个'
+                        . ($fails ? '、失败 ' . count($fails) . ' 个' : ''));
                     $msg = '恢复完了：新写入 ' . $okNew . ' 个，覆盖 ' . $okOver . ' 个。';
                     if ($fails) {
                         $msg .= '另有 ' . count($fails) . ' 个没写进去。';

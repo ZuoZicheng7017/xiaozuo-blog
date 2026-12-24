@@ -338,12 +338,49 @@ function md_to_html(string $md, string $prefix = 'sec'): array
             continue;
         }
 
+        // <details> 折叠块：正文支持段落与行内格式，标题不进 TOC
+        if (str_starts_with($s, '<details>')) {
+            $flush();
+            $i++;
+            $sum = '';
+            if ($i < $n && preg_match('/^<summary>(.*?)<\/summary>$/i', trim($lines[$i]), $sm)) {
+                $sum = $sm[1];
+                $i++;
+            }
+            $buf = [];
+            while ($i < $n && !preg_match('/^<\/details>/i', trim($lines[$i]))) {
+                $buf[] = trim($lines[$i]);
+                $i++;
+            }
+            if ($i < $n) {
+                $i++;
+            }
+            $parts = [];
+            foreach (array_filter($buf, fn($x) => $x !== '') as $ln) {
+                $parts[] = '<p>' . md_inline($ln) . '</p>';
+            }
+            $out[] = '<details class="fold"><summary>' . md_inline($sum !== '' ? $sum : '展开查看')
+                . '</summary>' . implode('', $parts) . '</details>';
+            continue;
+        }
+
         if (str_starts_with($s, '>')) {
             $flush();
             $buf = [];
             while ($i < $n && str_starts_with(trim($lines[$i]), '>')) {
                 $buf[] = trim(substr(trim($lines[$i]), 1));
                 $i++;
+            }
+            // GitHub 风格提示块：> [!NOTE] / [!TIP] / [!WARNING] / [!IMPORTANT] / [!CAUTION]
+            if (preg_match('/^\[!(NOTE|TIP|WARNING|IMPORTANT|CAUTION)\]\s*(.*)$/i', $buf[0] ?? '', $cm)) {
+                $kind = strtolower($cm[1]);
+                $labels = ['note' => '说明', 'tip' => '提示', 'warning' => '注意',
+                           'important' => '重要', 'caution' => '警告'];
+                $rest = array_filter(array_merge([trim($cm[2])], array_slice($buf, 1)), fn($x) => $x !== '');
+                $out[] = '<aside class="callout callout--' . $kind . '">'
+                    . '<p class="callout__h">' . $labels[$kind] . '</p>'
+                    . '<p>' . md_inline(implode(' ', $rest)) . '</p></aside>';
+                continue;
             }
             $body = implode(' ', array_filter($buf, fn($x) => $x !== ''));
             $out[] = "<blockquote>\n      <p>" . md_inline($body) . "</p>\n    </blockquote>";
@@ -436,7 +473,8 @@ function md_parse(string $raw): array
 
 function md_dump(array $meta, string $body): string
 {
-    $order = ['title', 'date', 'updated', 'cat', 'tags', 'lead', 'read', 'publish', 'pin', 'draft'];
+    $order = ['title', 'date', 'updated', 'cat', 'tags', 'lead', 'read', 'publish',
+              'pin', 'draft', 'series', 'series_no'];
     $lines = ['---'];
     foreach ($order as $k) {
         if (isset($meta[$k]) && $meta[$k] !== '') {

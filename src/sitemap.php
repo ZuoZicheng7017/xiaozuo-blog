@@ -80,7 +80,8 @@ function sm_images(string $slug, string $title): array
 
 $urls = [[DOMAIN . '/', $newest, 'weekly', '1.0', []]];
 foreach ([['categories.html', '0.7'], ['tags.html', '0.6'], ['archive.html', '0.6'],
-          ['updates.html', '0.5'], ['about.html', '0.5'], ['notes.html', '0.4']] as [$f, $pr]) {
+          ['updates.html', '0.5'], ['about.html', '0.5'], ['links.html', '0.4'],
+          ['guestbook.html', '0.4'], ['notes.html', '0.4']] as [$f, $pr]) {
     $urls[] = [DOMAIN . '/' . $f, $newest, 'monthly', $pr, []];
 }
 foreach ($posts as $x) {

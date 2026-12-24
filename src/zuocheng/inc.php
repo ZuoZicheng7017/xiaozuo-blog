@@ -9,6 +9,7 @@ require_once __DIR__ . '/../inc/stats.php';
 require_once __DIR__ . '/../inc/cover.php';
 require_once __DIR__ . '/../inc/redirects.php';
 require_once __DIR__ . '/../inc/comments.php';
+require_once __DIR__ . '/../inc/audit.php';
 
 function adm_flash($set = null): ?array
 {
@@ -168,6 +169,9 @@ try {
     <a class="abar__logo" href="index.php">' . icon('pen', 15) . '<span>' . e(SITE_NAME) . ' · 后台</span></a>
     <nav class="abar__nav">' . $nav . '</nav>
     <div class="abar__right">
+      <a href="links.php" title="维护前台友链与留言板入口">友链</a>
+      <a href="audit.php" title="登录、保存、删除等关键操作记录">操作记录</a>
+      <a href="password.php" title="修改后台密码">改密码</a>
       <a href="../index.html" target="_blank" rel="noopener">看站点</a>
       <a href="logout.php">退出</a>
     </div>
