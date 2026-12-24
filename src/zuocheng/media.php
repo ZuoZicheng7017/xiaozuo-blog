@@ -58,6 +58,25 @@ function med_text(): string
     return $t;
 }
 
+/** 每篇文章引用了哪些图片：文件名 => [slug, ...]，用来按文章筛选素材 */
+function med_refs(): array
+{
+    $map = [];
+    foreach (glob(CONTENT_DIR . '/*.md') ?: [] as $f) {
+        $slug = basename($f, '.md');
+        $raw = (string) @file_get_contents($f);
+        if (preg_match_all('/!\[[^\]]*\]\(([^)\s]+)\)/u', $raw, $m)) {
+            foreach ($m[1] as $src) {
+                $name = basename($src);
+                if ($name !== '') {
+                    $map[$name][] = $slug;
+                }
+            }
+        }
+    }
+    return $map;
+}
+
 function med_size(int $b): string
 {
     if ($b >= 1048576) {
@@ -133,29 +152,79 @@ uasort($free, fn($a, $b) => $b[0] <=> $a[0]);
 $free_bytes = $total_bytes - $used_bytes;
 $writable = is_dir(SITE_ROOT . '/assets/img') && is_writable(SITE_ROOT . '/assets/img');
 
+// 按文章筛选：看某一篇正文里插了哪些图（都在用，不提供删除）
+$refs = med_refs();
+$postFilter = (string) ($_GET['post'] ?? '');
+if ($postFilter !== '' && !preg_match('/^[A-Za-z0-9_-]+$/', $postFilter)) {
+    $postFilter = '';
+}
+$refCounts = [];
+foreach ($refs as $slugs) {
+    foreach ($slugs as $s) {
+        $refCounts[$s] = ($refCounts[$s] ?? 0) + 1;
+    }
+}
+
 // ---------------------------------------------------------------- 列表
 $cards = '';
 $shown = 0;
 $locked = 0;
-foreach ($free as $rel => [$size, $mtime]) {
-    if ($shown >= MEDIA_SHOW) {
-        break;
+$picked = [];
+if ($postFilter !== '') {
+    foreach ($files as $rel => [$size, $mtime]) {
+        if (in_array($postFilter, $refs[basename($rel)] ?? [], true)) {
+            $picked[$rel] = [$size, $mtime];
+        }
     }
-    $shown++;
-    $fresh = time() - $mtime < MEDIA_FRESH;
-    $locked += $fresh ? 1 : 0;
-    $cards .= '<label class="md-card' . ($fresh ? ' is-new' : '') . '">'
-        . ($fresh
-            ? '<span class="md-card__pick">刚传</span>'
-            : '<input type="checkbox" name="f[]" value="' . e($rel) . '">')
-        . '<span class="md-card__pic"><img src="../' . e($rel) . '" alt="" loading="lazy" decoding="async"></span>'
-        . '<span class="md-card__meta"><b>' . e(basename($rel)) . '</b>'
-        . '<em>' . med_size((int) $size) . ' · ' . date('n/j', (int) $mtime) . '</em></span>'
-        . '</label>';
+    foreach ($picked as $rel => [$size, $mtime]) {
+        if ($shown >= MEDIA_SHOW) {
+            break;
+        }
+        $shown++;
+        $cards .= '<label class="md-card">'
+            . '<span class="md-card__pick">在用</span>'
+            . '<span class="md-card__pic"><img src="../' . e($rel) . '" alt="" loading="lazy" decoding="async"></span>'
+            . '<span class="md-card__meta"><b>' . e(basename($rel)) . '</b>'
+            . '<em>' . med_size((int) $size) . ' · ' . count($refs[basename($rel)] ?? []) . ' 篇引用</em></span>'
+            . '</label>';
+    }
+} else {
+    foreach ($free as $rel => [$size, $mtime]) {
+        if ($shown >= MEDIA_SHOW) {
+            break;
+        }
+        $shown++;
+        $fresh = time() - $mtime < MEDIA_FRESH;
+        $locked += $fresh ? 1 : 0;
+        $cards .= '<label class="md-card' . ($fresh ? ' is-new' : '') . '">'
+            . ($fresh
+                ? '<span class="md-card__pick">刚传</span>'
+                : '<input type="checkbox" name="f[]" value="' . e($rel) . '">')
+            . '<span class="md-card__pic"><img src="../' . e($rel) . '" alt="" loading="lazy" decoding="async"></span>'
+            . '<span class="md-card__meta"><b>' . e(basename($rel)) . '</b>'
+            . '<em>' . med_size((int) $size) . ' · ' . date('n/j', (int) $mtime) . '</em></span>'
+            . '</label>';
+    }
 }
 
-$rest = count($free) - $shown;
-$note = $rest > 0 ? '<p class="md-note">还有 ' . $rest . ' 张没列出来，删完这批再刷新看看。</p>' : '';
+$rest = ($postFilter !== '' ? count($picked) : count($free)) - $shown;
+$note = $rest > 0 ? '<p class="md-note">还有 ' . $rest . ' 张没列出来，换一下筛选或删完这批再刷新看看。</p>' : '';
+
+$postOpts = '<option value="">未引用的图片</option>';
+foreach (posts_index(true) as $p) {
+    $cnt = (int) ($refCounts[$p['slug']] ?? 0);
+    if ($cnt === 0) {
+        continue;
+    }
+    $postOpts .= '<option value="' . e($p['slug']) . '"'
+        . ($postFilter === $p['slug'] ? ' selected' : '') . '>'
+        . e($p['title']) . '（' . $cnt . ' 张）</option>';
+}
+$filterBar = '<form class="afilter" method="get" action="media.php">
+  <label for="medpost">查看某篇文章用到的图</label>
+  <select id="medpost" name="post" onchange="this.form.submit()">' . $postOpts . '</select>
+  <button class="abtn abtn--ghost" type="submit">筛选</button>
+</form>';
 
 $body = '';
 if (!$writable) {
@@ -163,10 +232,16 @@ if (!$writable) {
 }
 if ($cards === '') {
     $body .= '<div class="md-empty">'
-        . ($files === []
-            ? 'assets/img/ 里还没有图片。在编辑器里插一张，就会出现在这里。'
-            : '所有图片都有文章在用，没有多余的东西。')
+        . ($postFilter !== ''
+            ? '这篇文章的正文里还没有插入图片。'
+            : ($files === []
+                ? 'assets/img/ 里还没有图片。在编辑器里插一张，就会出现在这里。'
+                : '所有图片都有文章在用，没有多余的东西。'))
         . '</div>';
+} elseif ($postFilter !== '') {
+    $body .= '<div class="abnote">正在看《' . e($postFilter)
+        . '》正文里用到的图片；这些图还有文章在引用，所以不提供删除。</div>'
+        . '<div class="md-grid">' . $cards . '</div>' . $note;
 } else {
     $body .= '<form method="post" action="media.php" id="mdform">
   <input type="hidden" name="csrf" value="' . e(csrf_token()) . '">
@@ -215,6 +290,7 @@ echo adm_top('素材', 'img')
     <div class="ahead__act"><a class="abtn abtn--ghost" href="index.php">回文章列表</a></div>
   </div>'
     . adm_flash_html()
+    . $filterBar
     . '<div class="trgrid md-nums">
     <div class="trnum"><b>' . count($files) . '</b><span>图片总数</span></div>
     <div class="trnum"><b>' . med_size($total_bytes) . '</b><span>占用空间</span></div>

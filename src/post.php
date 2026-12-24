@@ -339,6 +339,26 @@ echo head(
             <textarea name="body" rows="4" maxlength="800" required
                       placeholder="写得挺清楚。不过第三节那个判断，如果文档比屏幕矮会怎样？"></textarea>
           </label>
+          <div class="cmt__tools">
+            <button class="cmt__emo" type="button" data-cmt-emo aria-expanded="false" aria-label="插入表情">表情</button>
+            <div class="cmt__emop" data-cmt-emop hidden>
+              <button type="button" data-em="😀" aria-label="开心">😀</button>
+              <button type="button" data-em="😄" aria-label="大笑">😄</button>
+              <button type="button" data-em="😂" aria-label="笑哭">😂</button>
+              <button type="button" data-em="😍" aria-label="喜欢">😍</button>
+              <button type="button" data-em="🤔" aria-label="思考">🤔</button>
+              <button type="button" data-em="😅" aria-label="尴尬">😅</button>
+              <button type="button" data-em="👍" aria-label="点赞">👍</button>
+              <button type="button" data-em="👏" aria-label="鼓掌">👏</button>
+              <button type="button" data-em="🙏" aria-label="感谢">🙏</button>
+              <button type="button" data-em="❤️" aria-label="喜欢">❤️</button>
+              <button type="button" data-em="🎉" aria-label="庆祝">🎉</button>
+              <button type="button" data-em="🚀" aria-label="很棒">🚀</button>
+              <button type="button" data-em="💡" aria-label="灵感">💡</button>
+              <button type="button" data-em="🔧" aria-label="动手">🔧</button>
+              <button type="button" data-em="✅" aria-label="搞定">✅</button>
+            </div>
+          </div>
           <div class="cmt__act">
             <span class="cmt__cnt" data-cmt-cnt>0 / 800</span>
             <button class="cmt__send" type="submit" data-cmt-send>发表评论</button>
@@ -348,6 +368,7 @@ echo head(
 
         <ol class="cmt__list" data-cmt-list></ol>
         <p class="cmt__empty" data-cmt-empty>还没有评论。第一条可以是你的。</p>
+        <button class="cmt__more" type="button" data-cmt-more hidden>加载更多评论</button>
         <p class="cmt__note">昵称旁会显示评论时用的浏览器和大致所在地（按 IP 判断，国内只到省）。完整地址不公开显示，不做行为追踪，也不设 cookie。</p>
       </section>
     </div>

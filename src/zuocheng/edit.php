@@ -189,6 +189,26 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 // 现在就公开的才推：草稿、排期中的推了也是 404。
                 // 默认不在保存时推（见 config 里的 PUSH_ON_SAVE）：连不上会白等十几秒。
                 $at_pub = $f['publish'] !== '' ? strtotime($f['publish']) : false;
+
+                // 保存时顺手做一次 SEO 自检：只提醒，不拦着发
+                $seo_tips = [];
+                if (mb_strlen($f['title']) > 30) {
+                    $seo_tips[] = '标题超过 30 字';
+                }
+                if (mb_strlen($f['lead']) < 10) {
+                    $seo_tips[] = '摘要太短或没填';
+                }
+                if (cover_photo($new_slug) === '') {
+                    $seo_tips[] = '还没配真封面';
+                }
+                if (trim($f['tags']) === '') {
+                    $seo_tips[] = '没填标签';
+                }
+                if (mb_strlen(preg_replace('/\s+/u', '', $body_md) ?? '') < 300) {
+                    $seo_tips[] = '正文偏短';
+                }
+                $seo_note = $seo_tips ? ' SEO 提醒：' . implode('、', $seo_tips) . '。' : '';
+
                 if (PUSH_ON_SAVE && !$f['draft'] && ($at_pub === false || $at_pub <= time())) {
                     require_once __DIR__ . '/../inc/indexnow.php';
                     indexnow_async([DOMAIN . '/posts/' . $new_slug . '.html']);
@@ -196,7 +216,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
                 if ($renamed) {
                     adm_flash(['ok' => true, 'msg' => '已改名：旧地址 /posts/' . $slug
-                        . '.html 会 301 跳到新地址，外链不会断。' . $cover_note . $hide_note]);
+                        . '.html 会 301 跳到新地址，外链不会断。' . $cover_note . $hide_note . $seo_note]);
                 } else {
                     $at = $at_pub;
                     if ($f['draft']) {
@@ -207,7 +227,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     } else {
                         $msg = '已发布。《' . $f['title'] . '》现在在站点上了。';
                     }
-                    adm_flash(['ok' => true, 'msg' => $msg . $cover_note . $hide_note]);
+                    adm_flash(['ok' => true, 'msg' => $msg . $cover_note . $hide_note . $seo_note]);
                 }
                 adm_redirect('edit.php?slug=' . rawurlencode($new_slug));
             }
@@ -352,6 +372,56 @@ $cov_js = <<<'HTML'
 </script>
 HTML;
 
+$seo_js = <<<'HTML'
+<script>
+(function () {
+  var box = document.querySelector("[data-seo]");
+  if (!box) return;
+  var sum = box.querySelector("[data-seo-sum]");
+  var form = document.querySelector(".aform");
+  if (!form) return;
+  var f = function (n) { return form.querySelector('[name="' + n + '"]'); };
+  var title = f("title"), lead = f("lead"), tags = f("tags");
+  var body = document.getElementById("mdbody");
+  var pic = document.getElementById("covpic");
+  var items = {};
+  Array.prototype.forEach.call(box.querySelectorAll("[data-seo-item]"), function (li) {
+    items[li.getAttribute("data-seo-item")] = li;
+  });
+  function set(k, ok) {
+    var li = items[k];
+    if (!li) return;
+    li.classList.toggle("is-ok", ok);
+    li.classList.toggle("is-warn", !ok);
+    li.textContent = (ok ? "✓ " : "! ") + li.textContent.replace(/^[✓!] /, "");
+  }
+  function check() {
+    var tv = (title && title.value || "").trim();
+    var lv = (lead && lead.value || "").trim();
+    var tg = (tags && tags.value || "").trim();
+    var bv = (body ? body.value : "").replace(/\s+/g, "");
+    var cov = pic && !pic.classList.contains("is-empty");
+    set("title", tv.length > 0 && tv.length <= 30);
+    set("lead", lv.length >= 10);
+    set("cover", !!cov);
+    set("tags", tg !== "");
+    set("body", bv.length >= 300);
+    var bad = Object.keys(items).filter(function (k) {
+      return items[k].classList.contains("is-warn");
+    }).length;
+    if (sum) sum.textContent = bad === 0 ? "全部通过" : "还有 " + bad + " 项建议优化";
+  }
+  [title, lead, tags, body].forEach(function (el) {
+    if (el) el.addEventListener("input", check);
+  });
+  if (pic && window.MutationObserver) {
+    new MutationObserver(check).observe(pic, { attributes: true, attributeFilter: ["class"] });
+  }
+  check();
+})();
+</script>
+HTML;
+
 echo adm_top($is_new ? '写新的' : '编辑', $is_new ? 'new' : '')
     . '<div class="ahead">
     <div>
@@ -373,6 +443,17 @@ echo adm_top($is_new ? '写新的' : '编辑', $is_new ? 'new' : '')
   <input type="hidden" name="csrf" value="' . e(csrf_token()) . '">
   <input type="hidden" name="act" value="save">
   <input type="hidden" id="draftslug" value="' . e($is_new ? '' : $slug) . '">
+
+  <details class="aseo" data-seo>
+    <summary>发布前自检 <span data-seo-sum>待检查</span></summary>
+    <ul class="aseo__list">
+      <li data-seo-item="title">标题不超过 30 字，搜索结果里不会被截</li>
+      <li data-seo-item="lead">填一句 10 字以上的摘要，列表和分享卡会用</li>
+      <li data-seo-item="cover">有封面图（自动生成的占位图也算）</li>
+      <li data-seo-item="tags">至少填一个标签，方便归类与搜索</li>
+      <li data-seo-item="body">正文 300 字以上，内容更完整</li>
+    </ul>
+  </details>
 
   <label class="afield afield--big"><span>标题</span>
     <input type="text" name="title" maxlength="80" required value="' . e($f['title']) . '"
@@ -758,5 +839,6 @@ echo adm_top($is_new ? '写新的' : '编辑', $is_new ? 'new' : '')
 })();
 </script>'
     . $cov_js
+    . $seo_js
     . '<script src="md-editor.js?v=' . (is_file(__DIR__ . '/md-editor.js') ? substr(md5_file(__DIR__ . '/md-editor.js'), 0, 8) : '0') . '"></script>'
     . adm_bottom();

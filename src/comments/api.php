@@ -66,7 +66,22 @@ if ($method === 'GET') {
             $list[] = $one;
         }
     }
-    jexit(['ok' => true, 'items' => $list, 'total' => count($list)]);
+    $total = count($list);
+    // 传了 page/size 才分页，老调用不传仍返回全部，接口向后兼容
+    $page = isset($_GET['page']) ? max(1, (int) $_GET['page']) : 0;
+    $size = isset($_GET['size']) ? min(50, max(1, (int) $_GET['size'])) : 0;
+    $pages = $size > 0 ? max(1, (int) ceil($total / $size)) : 1;
+    if ($size > 0) {
+        $list = array_slice($list, ($page - 1) * $size, $size);
+    }
+    jexit([
+        'ok' => true,
+        'items' => $list,
+        'total' => $total,
+        'page' => $page > 0 ? $page : 1,
+        'pages' => $pages,
+        'has_more' => $size > 0 && $page < $pages,
+    ]);
 }
 
 if ($method !== 'POST') {

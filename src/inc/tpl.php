@@ -157,7 +157,11 @@ function head(string $title, string $desc, string $p = '', string $ogtype = 'web
     }
     // 订阅地址写在 head 里，浏览器和阅读器会自动发现；搜索页也挂，无害
     $feed = '<link rel="alternate" type="application/rss+xml" title="'
-        . SITE_NAME . '" href="' . DOMAIN . '/feed.xml">' . "\n";
+        . SITE_NAME . '" href="' . DOMAIN . '/feed.xml">' . "\n"
+        . '<link rel="alternate" type="application/atom+xml" title="'
+        . SITE_NAME . ' Atom" href="' . DOMAIN . '/atom.xml">' . "\n"
+        . '<link rel="alternate" type="application/json" title="'
+        . SITE_NAME . ' JSON Feed" href="' . DOMAIN . '/feed.json">' . "\n";
     $canon = '';
     if ($path !== null) {
         $url = DOMAIN . '/' . $path;
@@ -167,7 +171,13 @@ function head(string $title, string $desc, string $p = '', string $ogtype = 'web
 
     $base = [
         ['@context' => 'https://schema.org', '@type' => 'WebSite', 'name' => SITE_NAME,
-         'description' => SITE_SUB, 'url' => DOMAIN . '/', 'inLanguage' => 'zh-CN'],
+         'description' => SITE_SUB, 'url' => DOMAIN . '/', 'inLanguage' => 'zh-CN',
+         // 让搜索引擎在站名旁显示站内搜索框（SearchAction 的目标就是本站搜索页）
+         'potentialAction' => [
+             '@type' => 'SearchAction',
+             'target' => DOMAIN . '/search.html?q={search_term_string}',
+             'query-input' => 'required name=search_term_string',
+         ]],
         ['@context' => 'https://schema.org', '@type' => 'Person', 'name' => SITE_NAME,
          'url' => DOMAIN . '/about.html', 'image' => DOMAIN . '/assets/avatar.jpg'],
     ];

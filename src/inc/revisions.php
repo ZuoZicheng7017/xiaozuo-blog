@@ -99,6 +99,76 @@ function rev_restore(string $slug, string $name): bool
     return @file_put_contents($cur, $raw, LOCK_EX) !== false;
 }
 
+/**
+ * 行级 diff：返回 array<int, array{0:string,1:string}>，标记为 = / - / +。
+ * 先裁掉共同前后缀，中间用 LCS 找出最小改动；超过 36 万格（约 600×600 行）
+ * 就退化为整段替换，避免共享主机上一次对比卡住整个后台。
+ */
+function rev_diff(string $old, string $new): array
+{
+    $a = preg_split('/\r?\n/', rtrim($old, "\r\n")) ?: [];
+    $b = preg_split('/\r?\n/', rtrim($new, "\r\n")) ?: [];
+    $na = count($a);
+    $nb = count($b);
+    $out = [];
+    $s = 0;
+    while ($s < $na && $s < $nb && $a[$s] === $b[$s]) {
+        $out[] = ['=', $a[$s]];
+        $s++;
+    }
+    $ea = $na - 1;
+    $eb = $nb - 1;
+    $tail = [];
+    while ($ea >= $s && $eb >= $s && $a[$ea] === $b[$eb]) {
+        $tail[] = ['=', $a[$ea]];
+        $ea--;
+        $eb--;
+    }
+    $ma = $ea >= $s ? array_slice($a, $s, $ea - $s + 1) : [];
+    $mb = $eb >= $s ? array_slice($b, $s, $eb - $s + 1) : [];
+    $ca = count($ma);
+    $cb = count($mb);
+    if ($ca === 0 || $cb === 0 || $ca * $cb > 360000) {
+        foreach ($ma as $l) {
+            $out[] = ['-', $l];
+        }
+        foreach ($mb as $l) {
+            $out[] = ['+', $l];
+        }
+    } else {
+        $dp = array_fill(0, $ca + 1, array_fill(0, $cb + 1, 0));
+        for ($i = $ca - 1; $i >= 0; $i--) {
+            for ($j = $cb - 1; $j >= 0; $j--) {
+                $dp[$i][$j] = $ma[$i] === $mb[$j]
+                    ? $dp[$i + 1][$j + 1] + 1
+                    : max($dp[$i + 1][$j], $dp[$i][$j + 1]);
+            }
+        }
+        $i = 0;
+        $j = 0;
+        while ($i < $ca && $j < $cb) {
+            if ($ma[$i] === $mb[$j]) {
+                $out[] = ['=', $ma[$i]];
+                $i++;
+                $j++;
+            } elseif ($dp[$i + 1][$j] >= $dp[$i][$j + 1]) {
+                $out[] = ['-', $ma[$i]];
+                $i++;
+            } else {
+                $out[] = ['+', $mb[$j]];
+                $j++;
+            }
+        }
+        while ($i < $ca) {
+            $out[] = ['-', $ma[$i++]];
+        }
+        while ($j < $cb) {
+            $out[] = ['+', $mb[$j++]];
+        }
+    }
+    return array_merge($out, array_reverse($tail));
+}
+
 /** 文章改名时把历史目录一起搬过去 */
 function rev_move(string $from, string $to): void
 {

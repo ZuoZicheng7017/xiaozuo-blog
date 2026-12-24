@@ -246,9 +246,11 @@ function md_to_html(string $md, string $prefix = 'sec'): array
             ? "\n      <div class=\"code__fold\"><button class=\"code__more\" type=\"button\""
               . " data-more=\"展开全部（" . $nlines . " 行）\">展开全部（" . $nlines . " 行）</button></div>"
             : '';
+        // 语言角标给前端语法高亮用；只留安全的类名字符，别让 fence 信息混进属性
+        $lang_cls = preg_match('/^[A-Za-z0-9+#-]{1,24}$/', $lang) ? ' class="lang-' . md_esc(strtolower($lang)) . '"' : '';
         $html = "<div class=\"code" . ($long ? ' code--cut' : '') . '"'
             . ($long ? ' data-lines="' . $nlines . '"' : '') . ">\n      " . md_code_bar($lang, $title)
-            . "\n      <pre><code>" . md_esc($code) . "</code></pre>" . $more . "\n    </div>";
+            . "\n      <pre><code" . $lang_cls . ">" . md_esc($code) . "</code></pre>" . $more . "\n    </div>";
         $store[] = $html;
         return "\x00CODE" . (count($store) - 1) . "\x00";
     }, $md);

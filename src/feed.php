@@ -19,11 +19,21 @@ function rss_cdata(string $s): string
     return '<![CDATA[' . str_replace(']]>', ']]]]><![CDATA[>', $s) . ']]>';
 }
 
+$format = (string) ($_GET['format'] ?? 'rss');
+if (!in_array($format, ['rss', 'json', 'atom'], true)) {
+    $format = 'rss';
+}
+
 $sum = posts_summary();
 $posts = array_slice($sum['posts'], 0, FEED_MAX);
-// 只给要输出的这几篇按需加载正文，不为了 20 条 RSS 把全站正文都读一遍
+// 只给要输出的这几篇按需加载正文，不为了 20 条订阅把全站正文都读一遍
 foreach ($posts as &$x) {
     [$html, ] = post_body($x['slug'], (string)($x['bsig'] ?? ''));
+    // 正文里的图片是相对路径（../assets/img/...），订阅器里没有 base 会裂图，
+    // 所以换成绝对地址。域名还是占位符时不换，免得指向 example.com。
+    if (!str_contains(DOMAIN, 'example.com')) {
+        $html = preg_replace('/(src|href)="\.\.\//', '$1="' . DOMAIN . '/', $html) ?? $html;
+    }
     $x['body'] = $html;
 }
 unset($x);
@@ -45,15 +55,81 @@ foreach ($posts as $x) {
 }
 $build = $posts ? date(DATE_RSS, $build_ts ?: time()) : rss_date(date('Y-m-d'));
 
+/* ---------------------------------------------------------------- JSON Feed 1.1 */
+if ($format === 'json') {
+    $jitems = [];
+    foreach ($posts as $x) {
+        $link = DOMAIN . '/posts/' . $x['slug'] . '.html';
+        $pub  = gmdate('c', $pub_ts($x));
+        $upd  = $upd_of($x);
+        $mod  = $upd !== '' ? (gmdate('c', strtotime($upd . ' 08:00:00') ?: $pub_ts($x))) : $pub;
+        $jitems[] = [
+            'id' => $link,
+            'url' => $link,
+            'title' => $x['title'],
+            'summary' => (string) $x['lead'],
+            'content_html' => (string) $x['body'],
+            'date_published' => $pub,
+            'date_modified' => $mod,
+            'authors' => [['name' => SITE_NAME]],
+            'tags' => $x['tags'],
+        ];
+    }
+    header('Content-Type: application/feed+json; charset=utf-8');
+    echo json_encode([
+        'version' => 'https://jsonfeed.org/version/1.1',
+        'title' => SITE_NAME,
+        'home_page_url' => DOMAIN . '/',
+        'feed_url' => DOMAIN . '/feed.json',
+        'description' => SITE_SUB,
+        'language' => 'zh-CN',
+        'items' => $jitems,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+    exit;
+}
+
+/* ---------------------------------------------------------------- Atom 1.0 */
+if ($format === 'atom') {
+    $ax = static fn(string $s): string => htmlspecialchars($s, ENT_XML1);
+    $entries = '';
+    foreach ($posts as $x) {
+        $link = DOMAIN . '/posts/' . $x['slug'] . '.html';
+        $pub  = gmdate('c', $pub_ts($x));
+        $upd  = $upd_of($x);
+        $mod  = $upd !== '' ? gmdate('c', strtotime($upd . ' 08:00:00') ?: $pub_ts($x)) : $pub;
+        $cats = '';
+        foreach ($x['tags'] as $t) {
+            $cats .= '    <category term="' . $ax((string) $t) . '"/>' . "\n";
+        }
+        $entries .= "  <entry>\n"
+            . '    <title>' . $ax($x['title']) . "</title>\n"
+            . '    <link href="' . $ax($link) . '" rel="alternate" type="text/html"/>' . "\n"
+            . '    <id>' . $ax($link) . "</id>\n"
+            . '    <published>' . $pub . "</published>\n"
+            . '    <updated>' . $mod . "</updated>\n"
+            . '    <summary type="html">' . rss_cdata((string) $x['lead']) . "</summary>\n"
+            . '    <content type="html">' . rss_cdata((string) $x['body']) . "</content>\n"
+            . $cats
+            . "  </entry>\n";
+    }
+    header('Content-Type: application/atom+xml; charset=utf-8');
+    echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
+        . '<feed xmlns="http://www.w3.org/2005/Atom">' . "\n"
+        . '  <title>' . $ax(SITE_NAME) . "</title>\n"
+        . '  <subtitle>' . $ax(SITE_SUB) . "</subtitle>\n"
+        . '  <id>' . $ax(DOMAIN . '/') . "</id>\n"
+        . '  <updated>' . gmdate('c', $build_ts ?: time()) . "</updated>\n"
+        . '  <link href="' . $ax(DOMAIN . '/atom.xml') . '" rel="self" type="application/atom+xml"/>' . "\n"
+        . '  <link href="' . $ax(DOMAIN . '/') . '" rel="alternate" type="text/html"/>' . "\n"
+        . $entries
+        . "</feed>\n";
+    exit;
+}
+
 $items = '';
 foreach ($posts as $x) {
     $link = DOMAIN . '/posts/' . $x['slug'] . '.html';
-    // 正文里的图片是相对路径（../assets/img/...），订阅器里没有 base 会裂图，
-    // 所以换成绝对地址。域名还是占位符时不换，免得指向 example.com。
     $html = (string)$x['body'];
-    if (!str_contains(DOMAIN, 'example.com')) {
-        $html = preg_replace('/(src|href)="\.\.\//', '$1="' . DOMAIN . '/', $html) ?? $html;
-    }
     $upd = $upd_of($x);
     $items .= "  <item>\n"
         . '    <title>' . htmlspecialchars($x['title'], ENT_XML1) . "</title>\n"

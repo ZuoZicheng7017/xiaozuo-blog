@@ -363,6 +363,142 @@
     }
   });
 
+  /* ---------- 代码块语法高亮（零依赖，按行着色） ----------
+     规则按优先级从注释、字符串到关键字依次排；每个 token 用 textContent 建 span，
+     不拼 HTML，正文里就算有 <script> 也不会变成可执行标签。复制仍取 pre.innerText，
+     不受 span 影响。没匹配语言的代码块原样显示。 */
+  (function () {
+    var C = /(?:#[^\n]*|\/\/[^\n]*|\/\*.*?\*\/)/;
+    var S = /(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)/;
+    var N = /(?:\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b|#[0-9a-fA-F]{3,8}\b)/;
+    var K = function (words) { return '\\b(?:' + words + ')\\b'; };
+
+    var RULES = {
+      sh: [
+        ['c', /#[^\n]*/],
+        ['s', /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/],
+        ['v', /\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|\$[0-9@*?#]/],
+        ['k', new RegExp(K('if|then|else|elif|fi|for|in|do|done|while|case|esac|function|return|exit|set|export|local|source|alias'))],
+        ['f', new RegExp(K('sudo|apt|apt-get|yum|dnf|pip|pip3|npm|npx|yarn|pnpm|git|node|python|python3|php|composer|curl|wget|tar|unzip|zip|chmod|chown|mkdir|rm|cp|mv|ls|cat|grep|sed|awk|systemctl|service|docker|irm|iex|powershell|pwsh|bash|sh|echo|cd'))],
+        ['o', /--?[A-Za-z][A-Za-z0-9-]*|[|&;><=]+/]
+      ],
+      ps: [
+        ['c', /#[^\n]*/],
+        ['s', /"(?:\\.|[^"\\])*"|'(?:''|[^'])*'/],
+        ['v', /\$[A-Za-z_][A-Za-z0-9_:]*|\$[A-Za-z]/],
+        ['k', new RegExp(K('if|else|elseif|foreach|for|while|switch|try|catch|finally|return|throw|function|param|begin|process|end'))],
+        ['f', new RegExp(K('irm|iex|Invoke-RestMethod|Invoke-Expression|Invoke-WebRequest|Get-|Set-|New-|Remove-|Start-|Stop-|Write-|Test-|Out-|Add-|Reset-|slmgr'), 'i')],
+        ['o', /-[A-Za-z][A-Za-z0-9-]*|[|&;><=]+/]
+      ],
+      php: [
+        ['c', C],
+        ['s', S],
+        ['v', /\$[A-Za-z_][A-Za-z0-9_]*/],
+        ['k', new RegExp(K('abstract|and|array|as|break|case|catch|class|clone|const|continue|declare|default|do|echo|else|elseif|empty|end|extends|final|finally|fn|for|foreach|function|global|goto|if|implements|include|instanceof|interface|isset|list|match|namespace|new|or|print|private|protected|public|readonly|require|return|static|switch|throw|trait|try|unset|use|var|while|yield|true|false|null'))],
+        ['f', /[A-Za-z_][A-Za-z0-9_]*(?=\s*\()/],
+        ['o', /->|=>|[=<>!+\-*\/%&|?:]+/]
+      ],
+      js: [
+        ['c', C],
+        ['s', S],
+        ['k', new RegExp(K('async|await|break|case|catch|class|const|continue|debugger|default|delete|do|else|export|extends|finally|for|from|function|if|import|in|instanceof|let|new|of|return|static|super|switch|this|throw|try|typeof|var|void|while|with|yield|true|false|null|undefined'))],
+        ['n', N],
+        ['f', /[A-Za-z_$][A-Za-z0-9_$]*(?=\s*\()/],
+        ['o', /=>|[=<>!+\-*\/%&|?:]+/]
+      ],
+      json: [
+        ['s', S],
+        ['k', /\b(?:true|false|null)\b/],
+        ['n', N],
+        ['o', /[:,\{\}\[\]]/]
+      ],
+      html: [
+        ['c', /<!--[\s\S]*?-->/],
+        ['t', /<\/?[A-Za-z][A-Za-z0-9:.-]*/],
+        ['s', S],
+        ['a', /\b[A-Za-z_:][A-Za-z0-9_:.-]*(?=\s*=)/],
+        ['o', /\/?>/]
+      ],
+      css: [
+        ['c', C],
+        ['s', S],
+        ['a', /[A-Za-z-]+(?=\s*:)/],
+        ['v', /--[A-Za-z0-9-]+|\$[A-Za-z0-9-]+/],
+        ['n', N],
+        ['k', new RegExp(K('important|media|supports|keyframes|import|root|and|not|only'))]
+      ],
+      py: [
+        ['c', /#[^\n]*/],
+        ['s', S],
+        ['k', new RegExp(K('and|as|assert|async|await|break|class|continue|def|del|elif|else|except|False|finally|for|from|global|if|import|in|is|lambda|None|nonlocal|not|or|pass|raise|return|True|try|while|with|yield|self|cls'))],
+        ['n', N],
+        ['f', /[A-Za-z_][A-Za-z0-9_]*(?=\s*\()/],
+        ['o', /[=<>!+\-*\/%&|?:]+/]
+      ],
+      sql: [
+        ['c', C],
+        ['s', S],
+        ['k', new RegExp(K('SELECT|FROM|WHERE|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|DROP|ALTER|TABLE|INDEX|JOIN|LEFT|RIGHT|INNER|OUTER|ON|AS|AND|OR|NOT|NULL|IS|IN|LIKE|ORDER|BY|GROUP|HAVING|LIMIT|OFFSET|DISTINCT|PRIMARY|KEY|UNIQUE|DEFAULT|BEGIN|COMMIT|ROLLBACK|COUNT|SUM|AVG|MAX|MIN'), 'i')],
+        ['n', N],
+        ['o', /[=<>!+\-*\/]+/]
+      ],
+      yaml: [
+        ['c', /#[^\n]*/],
+        ['s', S],
+        ['a', /^[ \t-]*[A-Za-z0-9_.-]+(?=\s*:)/],
+        ['k', /\b(?:true|false|null|yes|no|on|off)\b/i],
+        ['n', N]
+      ]
+    };
+    var ALIAS = {
+      bash: 'sh', shell: 'sh', zsh: 'sh', console: 'sh', cmd: 'sh', bat: 'sh',
+      powershell: 'ps', ps1: 'ps', pwsh: 'ps',
+      javascript: 'js', jsx: 'js', ts: 'js', typescript: 'js', node: 'js',
+      jsonc: 'json', htm: 'html', xml: 'html', svg: 'html', vue: 'html',
+      python: 'py', py3: 'py', yml: 'yaml', mysql: 'sql', sqlite: 'sql', scss: 'css', less: 'css'
+    };
+
+    function paint(line, rules, frag) {
+      var re = new RegExp(rules.map(function (r) {
+        return '(' + (typeof r[1] === 'string' ? r[1] : r[1].source) + ')';
+      }).join('|'), 'g');
+      var last = 0, m;
+      while ((m = re.exec(line)) !== null) {
+        if (m[0] === '') { re.lastIndex++; continue; }
+        if (m.index > last) frag.appendChild(d.createTextNode(line.slice(last, m.index)));
+        var kind = 'o';
+        for (var i = 0; i < rules.length; i++) {
+          if (m[i + 1] !== undefined) { kind = rules[i][0]; break; }
+        }
+        var sp = d.createElement('span');
+        sp.className = 'tok-' + kind;
+        sp.textContent = m[0];
+        frag.appendChild(sp);
+        last = re.lastIndex;
+      }
+      if (last < line.length) frag.appendChild(d.createTextNode(line.slice(last)));
+    }
+
+    $$('.code pre code').forEach(function (code) {
+      if (code.getAttribute('data-hl')) return;
+      code.setAttribute('data-hl', '1');
+      var cls = (code.className || '').match(/lang-([a-z0-9+#-]+)/i);
+      if (!cls) return;
+      var key = cls[1].toLowerCase();
+      key = ALIAS[key] || key;
+      if (!RULES[key]) return;
+      var src = code.textContent;
+      if (src.length > 20000) return;   // 超大代码块不折腾，直接原样显示
+      var frag = d.createDocumentFragment();
+      src.split('\n').forEach(function (line, i) {
+        if (i) frag.appendChild(d.createTextNode('\n'));
+        paint(line, RULES[key], frag);
+      });
+      code.textContent = '';
+      code.appendChild(frag);
+    });
+  })();
+
   /* ---------- 代码复制 ---------- */
   $$(".code__cp").forEach(function (btn) {
     btn.addEventListener("click", function () {
@@ -568,6 +704,12 @@
     var cSend = $("[data-cmt-send]");
     var cCnt = $("[data-cmt-cnt]");
     var cArea = cForm ? cForm.querySelector("textarea") : null;
+    var cMore = $("[data-cmt-more]");
+    var cEmoBtn = $("[data-cmt-emo]");
+    var cEmoBox = $("[data-cmt-emop]");
+    var cmtPage = 1;
+    var cmtSize = 20;
+    var cmtHasMore = false;
     // 引用式回复：只记被回复的那条，不做楼中楼（嵌套会把审核和计数都搅乱）
     var cRepBar = $("[data-cmt-reply]");
     var cRepName = $("[data-cmt-reply-name]");
@@ -772,18 +914,36 @@
       if (cEmpty) cEmpty.style.display = n > 0 ? "none" : "";
     }
 
-    function draw(items) {
+    function setMore(on) {
+      cmtHasMore = !!on;
+      if (!cMore) return;
+      cMore.hidden = !cmtHasMore;
+      if (cmtHasMore) {
+        cMore.textContent = "加载更多评论（还有 "
+          + Math.max(0, total - (cList ? cList.children.length : 0)) + " 条）";
+      }
+    }
+
+    function appendItems(items, startNo) {
       if (!cList) return;
-      cList.innerHTML = "";
-      avTaken = {};
-      unread = [];
       items.forEach(function (c, i) {
-        var el = node(c, i + 1, false);
+        if (cList.querySelector('[data-cmt-id="' + c.id + '"]')) return;
+        var el = node(c, startNo + i, false);
+        el.setAttribute("data-cmt-id", c.id);
         // 序号交给 CSS 算延迟，列表就自上而下一条条浮出来（封顶 10，长了不等）
         el.style.setProperty("--i", Math.min(i, 10));
         cList.appendChild(el);
       });
-      setCount(items.length);
+    }
+
+    function draw(items, t, more) {
+      if (!cList) return;
+      cList.innerHTML = "";
+      avTaken = {};
+      unread = [];
+      appendItems(items, 1);
+      setCount(typeof t === "number" ? t : items.length);
+      setMore(more);
     }
 
     function note(text, kind) {
@@ -805,13 +965,34 @@
     if (offline) {
       offlineNote();
     } else {
-      fetch(API + "?slug=" + encodeURIComponent(cSlug), { credentials: "same-origin" })
+      fetch(API + "?slug=" + encodeURIComponent(cSlug) + "&page=1&size=" + cmtSize, { credentials: "same-origin" })
         .then(function (r) { return r.json(); })
         .then(function (j) {
           if (!j || !j.ok) throw new Error("读取失败");
-          draw(j.items || []);
+          cmtPage = 1;
+          draw(j.items || [], j.total, j.has_more);
         })
         .catch(function () { offlineNote(); });
+    }
+
+    if (cMore) {
+      cMore.addEventListener("click", function () {
+        if (!cmtHasMore || offline) return;
+        cMore.disabled = true;
+        var next = cmtPage + 1;
+        fetch(API + "?slug=" + encodeURIComponent(cSlug) + "&page=" + next + "&size=" + cmtSize,
+          { credentials: "same-origin" })
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            if (!j || !j.ok) throw new Error("读取失败");
+            cmtPage = next;
+            appendItems(j.items || [], (cList ? cList.children.length : 0) + 1);
+            setCount(j.total);
+            setMore(j.has_more);
+          })
+          .catch(function () { note("加载失败，稍后再试。", "err"); })
+          .then(function () { cMore.disabled = false; });
+      });
     }
 
     if (cArea && cCnt) {
@@ -822,6 +1003,36 @@
       };
       cArea.addEventListener("input", countChars);
       countChars();
+    }
+
+    // 表情：插在光标处，纯文本，不改数据结构也不放宽审核词库
+    if (cEmoBtn && cEmoBox && cArea) {
+      cEmoBtn.addEventListener("click", function () {
+        var open = cEmoBox.hidden;
+        cEmoBox.hidden = !open;
+        cEmoBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+      cEmoBox.addEventListener("click", function (e) {
+        var btn = e.target.closest("[data-em]");
+        if (!btn) return;
+        var em = btn.getAttribute("data-em") || "";
+        var st = cArea.selectionStart, en = cArea.selectionEnd;
+        var v = cArea.value;
+        if (v.length + em.length > 800) return;
+        cArea.value = v.slice(0, st) + em + v.slice(en);
+        var pos = st + em.length;
+        cArea.focus();
+        cArea.setSelectionRange(pos, pos);
+        cArea.dispatchEvent(new Event("input", { bubbles: true }));
+        cEmoBox.hidden = true;
+        cEmoBtn.setAttribute("aria-expanded", "false");
+      });
+      d.addEventListener("click", function (e) {
+        if (!cEmoBox.hidden && !cEmoBox.contains(e.target) && e.target !== cEmoBtn) {
+          cEmoBox.hidden = true;
+          cEmoBtn.setAttribute("aria-expanded", "false");
+        }
+      });
     }
 
     var cRepX = $("[data-cmt-reply-x]");
@@ -881,8 +1092,21 @@
             myCmts.push(it.id);
             saveIds(MY_KEY, myCmts);
             markRead();
-            cList.appendChild(node(it, total + 1, true));
-            setCount(total + 1);
+            if (cmtHasMore && cList) {
+              // 还有未加载的页：重拉已加载的页，避免楼层号错位或同一条出现两遍
+              cmtPage = 1;
+              fetch(API + "?slug=" + encodeURIComponent(cSlug) + "&page=1&size=" + cmtSize,
+                { credentials: "same-origin" })
+                .then(function (r) { return r.json(); })
+                .then(function (j2) {
+                  if (j2 && j2.ok) draw(j2.items || [], j2.total, j2.has_more);
+                })
+                .catch(function () {});
+            } else {
+              cList.appendChild(node(it, total + 1, true));
+              setCount(total + 1);
+              setMore(false);
+            }
             if (cEmpty) cEmpty.style.display = "none";
             cForm.reset();
             setReply(null);

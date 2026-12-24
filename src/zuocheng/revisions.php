@@ -35,6 +35,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
 $list  = rev_list($slug);
 $view  = (string)($_GET['view'] ?? '');
+$diff  = (string)($_GET['diff'] ?? '');
 $raw   = $view !== '' ? rev_read($slug, $view) : null;
 $posts = posts_index(true);
 $title = $slug;
@@ -52,7 +53,39 @@ echo adm_top('修订历史 · ' . $title, 'list')
     . '">回到编辑</a><a class="abtn abtn--ghost" href="index.php">回列表</a></div></div>'
     . adm_flash_html();
 
-if ($raw !== null) {
+if ($diff !== '' && rev_valid($diff)) {
+    $old = rev_read($slug, $diff);
+    $cur = CONTENT_DIR . '/' . $slug . '.md';
+    $new = is_file($cur) ? (string) @file_get_contents($cur) : '';
+    if ($old === null) {
+        adm_flash(['ok' => false, 'msg' => '找不到这个历史版本。']);
+        adm_redirect('revisions.php?slug=' . rawurlencode($slug));
+    }
+    $lines = rev_diff($old, $new);
+    $add = 0;
+    $del = 0;
+    $body = '';
+    $no = 0;
+    foreach ($lines as [$mark, $text]) {
+        if ($mark === '=') {
+            $no++;
+            $body .= '<div class="diff__l"><i>' . $no . '</i><u></u><span>' . e($text) . '</span></div>';
+        } elseif ($mark === '-') {
+            $del++;
+            $body .= '<div class="diff__l is-del"><i></i><u>−</u><span>' . e($text) . '</span></div>';
+        } else {
+            $add++;
+            $no++;
+            $body .= '<div class="diff__l is-add"><i>' . $no . '</i><u>+</u><span>' . e($text) . '</span></div>';
+        }
+    }
+    echo '<div class="ahead"><div><h2>对比 · ' . e($diff) . ' → 当前版本</h2>'
+        . '<p>红色是这一版里有、现在删掉的；绿色是后来新增的。共 <b class="diff__add">+' . $add
+        . '</b> / <b class="diff__del">−' . $del . '</b> 行。</p></div>'
+        . '<div class="ahead__act"><a class="abtn abtn--ghost" href="revisions.php?slug='
+        . rawurlencode($slug) . '">返回列表</a></div></div>'
+        . '<div class="diff">' . $body . '</div>';
+} elseif ($raw !== null) {
     echo '<div class="ahead"><div><h2>' . e($view) . '</h2><p>下面是这一版的完整 Markdown 原文，可直接全选复制。</p></div>'
         . '<div class="ahead__act"><a class="abtn abtn--ghost" href="revisions.php?slug='
         . rawurlencode($slug) . '">返回列表</a></div></div>'
@@ -67,6 +100,7 @@ if ($raw !== null) {
       <td class="cti">' . e($r['title'] !== '' ? $r['title'] : '（无标题）')
         . '<em>' . e($r['name']) . ' · ' . round($r['size'] / 1024, 1) . ' KB</em></td>
       <td class="cact">
+        <a href="revisions.php?slug=' . rawurlencode($slug) . '&diff=' . rawurlencode($r['name']) . '">对比当前</a>
         <a href="revisions.php?slug=' . rawurlencode($slug) . '&view=' . rawurlencode($r['name']) . '">查看原文</a>
         <form method="post" action="revisions.php?slug=' . rawurlencode($slug) . '" class="ainline"
               onsubmit="return confirm(\'把这一版恢复成当前文章？当前内容会先存进历史。\')">

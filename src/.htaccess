@@ -50,6 +50,8 @@ ErrorDocument 404 /404.php
   RewriteRule ^search\.html$                  search.php       [L,QSA]
   RewriteRule ^sitemap\.xml$                  sitemap.php      [L]
   RewriteRule ^feed\.xml$                     feed.php         [L]
+  RewriteRule ^feed\.json$                    feed.php?format=json [L,QSA]
+  RewriteRule ^atom\.xml$                     feed.php?format=atom [L,QSA]
   # 评论订阅：要带密钥才给，所以走 PHP 判一次
   RewriteRule ^comments/feed\.xml$            comments/feed.php [L,QSA]
   # 单篇 Markdown 下载走 PHP 转发：content/ 整个目录是 Deny 的，草稿不能直接下

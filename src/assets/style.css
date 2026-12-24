@@ -1008,6 +1008,16 @@ html[data-theme="dark"] .prose code { background: rgba(43, 184, 230, .15); color
 .code__cp:hover { background: rgba(255, 255, 255, .12); color: #fff; }
 .code pre { margin: 0; padding: 13px 15px; overflow-x: auto; font: 400 12.5px/1.85 var(--mono); color: #d6dce4; }
 .code pre code { background: none; color: inherit; padding: 0; font: inherit; }
+/* 轻量语法高亮：只在深色代码块内生效，颜色按 #1b222c 底配，降低对比疲劳 */
+.code pre code .tok-c { color: #72859b; font-style: italic; }
+.code pre code .tok-s { color: #a3d9a5; }
+.code pre code .tok-k { color: #c792ea; font-weight: 600; }
+.code pre code .tok-n { color: #f78c6c; }
+.code pre code .tok-f { color: #82aaff; }
+.code pre code .tok-v { color: #ffcb6b; }
+.code pre code .tok-o { color: #89ddff; }
+.code pre code .tok-t { color: #f07178; }
+.code pre code .tok-a { color: #ffcb6b; }
 
 /* 长代码块（超过 24 行）：只有 JS 在场才收起来。
    html 上没有 .js 时这里一条都不生效，代码完整铺开，不影响阅读。 */
@@ -1776,6 +1786,36 @@ html[data-theme="dark"] .rel__i:hover .rel__body strong { color: var(--info-lt);
   box-shadow: 0 0 0 3px rgba(17, 153, 196, .1);
 }
 .cmt__hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+.cmt__tools { position: relative; margin-top: 8px; }
+.cmt__emo {
+  padding: 4px 10px; border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--card-2); color: var(--ink-2);
+  font-size: 11.5px; transition: border-color .2s, color .2s;
+}
+.cmt__emo:hover, .cmt__emo[aria-expanded="true"] { border-color: var(--info); color: var(--info); }
+.cmt__emop {
+  position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 8;
+  display: flex; flex-wrap: wrap; gap: 2px; max-width: 260px;
+  padding: 7px; border-radius: var(--r-sm);
+  background: var(--card); border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+.cmt__emop[hidden], .cmt__more[hidden] { display: none; }
+.cmt__emop button {
+  width: 30px; height: 30px; border-radius: 6px;
+  font-size: 17px; line-height: 1; transition: background .15s;
+}
+.cmt__emop button:hover { background: var(--grad-soft); }
+.cmt__more {
+  display: block; width: 100%; margin-top: 12px; padding: 9px 14px;
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  background: var(--card); color: var(--ink-2);
+  font-size: 12.5px; transition: border-color .2s, color .2s;
+}
+.cmt__more:hover { border-color: var(--info); color: var(--info); }
+.cmt__more:disabled { opacity: .6; cursor: default; }
 
 .cmt__act {
   display: flex; align-items: center; gap: 12px;

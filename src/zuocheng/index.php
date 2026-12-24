@@ -4,6 +4,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/inc.php';
+require_once __DIR__ . '/../inc/revisions.php';
 
 $ready = auth_ready();
 $err = '';
@@ -102,6 +103,114 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             adm_flash(['ok' => false, 'msg' => '没恢复成功，data/ 目录可能不可写。']);
         }
         adm_redirect('index.php');
+    } elseif ($act === 'bulk' && auth_logged() && csrf_ok()) {
+        $pick = [];
+        foreach ((array) ($_POST['pick'] ?? []) as $s) {
+            $s = (string) $s;
+            if (preg_match('/^[A-Za-z0-9_-]+$/', $s) && !in_array($s, $pick, true)) {
+                $pick[] = $s;
+            }
+        }
+        $op = (string) ($_POST['bulk'] ?? '');
+        if (!$pick) {
+            adm_flash(['ok' => false, 'msg' => '先勾上要操作的文章。']);
+            adm_redirect('index.php');
+        }
+        if ($op === 'export') {
+            require_once __DIR__ . '/../inc/zip.php';
+            $files = [];
+            foreach ($pick as $s) {
+                $f = CONTENT_DIR . '/' . $s . '.md';
+                if (is_file($f)) {
+                    $files[] = ['name' => $s . '.md', 'data' => (string) @file_get_contents($f),
+                                'mtime' => (int) @filemtime($f)];
+                }
+            }
+            if (!$files) {
+                adm_flash(['ok' => false, 'msg' => '选中的文章文件都不在了。']);
+                adm_redirect('index.php');
+            }
+            $zip = zip_build($files);
+            header('Content-Type: application/zip');
+            header('Content-Disposition: attachment; filename="xiaozuo-posts-' . date('Ymd-Hi') . '.zip"');
+            header('Content-Length: ' . strlen($zip));
+            header('Cache-Control: no-store');
+            echo $zip;
+            exit;
+        }
+        $done = 0;
+        $note = '';
+        if ($op === 'cat' && isset(CATS[(string) ($_POST['cat'] ?? '')])) {
+            $to = (string) $_POST['cat'];
+            foreach ($pick as $s) {
+                $f = CONTENT_DIR . '/' . $s . '.md';
+                if (!is_file($f) || !is_writable($f)) {
+                    continue;
+                }
+                $raw = (string) @file_get_contents($f);
+                $new = preg_replace('/^cat:\s*.*$/m', 'cat: ' . $to, $raw, 1);
+                if ($new !== null && $new !== $raw && @file_put_contents($f, $new, LOCK_EX) !== false) {
+                    rev_push($s, $raw);
+                    $done++;
+                }
+            }
+            posts_flush();
+            $note = '已把 ' . $done . ' 篇改到「' . $to . '」分类。';
+        } elseif ($op === 'tag') {
+            $tag = trim(preg_replace('/\s*[,，、;；]+\s*/u', ' ', (string) ($_POST['tag'] ?? '')) ?? '');
+            if ($tag !== '') {
+                foreach ($pick as $s) {
+                    $f = CONTENT_DIR . '/' . $s . '.md';
+                    if (!is_file($f) || !is_writable($f)) {
+                        continue;
+                    }
+                    $raw = (string) @file_get_contents($f);
+                    $old = '';
+                    if (preg_match('/^tags:\s*(.*)$/m', $raw, $m)) {
+                        $old = trim($m[1]);
+                    }
+                    $tags = array_values(array_filter(array_map('trim',
+                        preg_split('/[,，、;；]+/u', $old) ?: []), fn($x) => $x !== ''));
+                    if (in_array($tag, $tags, true)) {
+                        continue;
+                    }
+                    $tags[] = $tag;
+                    $line = 'tags: ' . implode(', ', $tags);
+                    $new = $old !== ''
+                        ? preg_replace('/^tags:\s*.*$/m', $line, $raw, 1)
+                        : preg_replace('/^---\r?\n/', "---\n" . $line . "\n", $raw, 1);
+                    if ($new !== null && $new !== $raw && @file_put_contents($f, $new, LOCK_EX) !== false) {
+                        rev_push($s, $raw);
+                        $done++;
+                    }
+                }
+                posts_flush();
+                $note = '已给 ' . $done . ' 篇追加标签「' . $tag . '」（已有的自动跳过）。';
+            } else {
+                $note = '标签不能空。';
+            }
+        } elseif ($op === 'del') {
+            $hidden = 0;
+            foreach ($pick as $s) {
+                $f = CONTENT_DIR . '/' . $s . '.md';
+                if (is_file($f) && @unlink($f)) {
+                    $done++;
+                    posts_hide($s, false);
+                } elseif (posts_hide($s, true)) {
+                    $hidden++;
+                }
+                @unlink(cover_path($s));
+                @unlink(SITE_ROOT . '/assets/og/' . $s . '.png');
+            }
+            posts_flush();
+            $note = '删掉 ' . $done . ' 篇'
+                . ($hidden > 0 ? '，另有 ' . $hidden . ' 篇文件删不动、已从站点隐藏' : '')
+                . '。封面和分享图也一起清了。';
+        } else {
+            $note = '不认识的批量操作。';
+        }
+        adm_flash(['ok' => $done > 0, 'msg' => $note]);
+        adm_redirect('index.php');
     }
 }
 
@@ -197,6 +306,8 @@ foreach ($shown as $p) {
     $st_class  = $is_hidden ? 'pill--hide' : ($is_draft ? 'pill--draft' : ($is_future ? 'pill--pend' : 'pill--pub'));
 
     $rows .= '<tr class="' . (($is_draft || $is_future || $is_hidden) ? 'is-draft' : '') . '">
+      <td class="cpick"><input type="checkbox" class="abulk-pick" value="' . e($p['slug'])
+        . '" aria-label="选中 ' . e($p['title']) . '"></td>
       <td class="cst"><span class="pill ' . $st_class . '">' . $st_label . '</span></td>
       <td class="cti"><a href="edit.php?slug=' . rawurlencode($p['slug']) . '">' . e($p['title']) . '</a>'
         . (!empty($p['pin']) ? '<span class="cti__pin">置顶</span>' : '')
@@ -230,8 +341,8 @@ foreach ($shown as $p) {
 
 if ($rows === '') {
     $rows = $filtered
-        ? '<tr><td colspan="7" class="cempty">没有符合条件的文章。<a href="index.php">看全部</a>。</td></tr>'
-        : '<tr><td colspan="7" class="cempty">还没有文章。<a href="edit.php">写第一篇</a>。</td></tr>';
+        ? '<tr><td colspan="8" class="cempty">没有符合条件的文章。<a href="index.php">看全部</a>。</td></tr>'
+        : '<tr><td colspan="8" class="cempty">还没有文章。<a href="edit.php">写第一篇</a>。</td></tr>';
 }
 
 $catOpts = '<option value="">全部分类</option>';
@@ -241,6 +352,10 @@ foreach (array_keys(CATS) as $c) {
 $stOpts = '';
 foreach (['' => '全部状态', 'pub' => '只看已发布', 'draft' => '只看草稿', 'future' => '只看定时', 'hide' => '只看已隐藏'] as $v => $t) {
     $stOpts .= '<option value="' . $v . '"' . ($fst === $v ? ' selected' : '') . '>' . $t . '</option>';
+}
+$bulkCatOpts = '';
+foreach (array_keys(CATS) as $c) {
+    $bulkCatOpts .= '<option value="' . e($c) . '">' . e($c) . '</option>';
 }
 $filterBar = '<form class="afilter" method="get" action="index.php">
     <input type="search" name="q" value="' . e($fq) . '" placeholder="搜标题、网址名、标签" aria-label="搜索文章">
@@ -261,6 +376,7 @@ echo adm_top('文章', 'list')
       . '写完保存就出现在站点上，不用重新上传。</p>
     </div>
     <div class="ahead__act">
+      <a class="abtn abtn--ghost" href="health.php" title="只读检查目录权限、备份、登录失败记录等">站点体检</a>
       <a class="abtn abtn--ghost" href="restore.php" title="导出备份，或把以前导出的 zip 传回来恢复">备份与恢复</a>
       <form method="post" action="index.php" class="ainline"
             title="把首页和所有文章地址推给 Bing / Yandex / 百度，新站第一次值得点一次">
@@ -273,14 +389,63 @@ echo adm_top('文章', 'list')
   </div>'
     . adm_flash_html();
 
+echo adm_comment_hint();
+
 foreach ($warn as $w) {
     echo '<div class="flash flash--warn">' . e($w) . '</div>';
 }
 
 echo $filterBar;
 
-echo '<div class="atablewrap"><table class="atable">
-  <thead><tr><th>状态</th><th>标题</th><th>分类</th><th>日期</th><th>阅读</th><th>赞</th><th>操作</th></tr></thead>
+echo '<div class="atablewrap"><table class="atable atable--posts">
+  <thead><tr><th class="cpick"><input type="checkbox" data-pick-all aria-label="全选"></th><th>状态</th><th>标题</th><th>分类</th><th>日期</th><th>阅读</th><th>赞</th><th>操作</th></tr></thead>
   <tbody>' . $rows . '</tbody>
 </table></div>'
+    . '<form class="abulk abulk--foot" method="post" action="index.php" data-bulk-form>
+  <input type="hidden" name="csrf" value="' . e(csrf_token()) . '">
+  <label class="abulk__all"><input type="checkbox" data-pick-all> 全选</label>
+  <select name="cat" aria-label="批量改分类">' . $bulkCatOpts . '</select>
+  <button class="abtn abtn--ghost" type="submit" name="bulk" value="cat">改分类</button>
+  <input type="text" name="tag" placeholder="追加标签" aria-label="追加标签">
+  <button class="abtn abtn--ghost" type="submit" name="bulk" value="tag">加标签</button>
+  <button class="abtn abtn--ghost" type="submit" name="bulk" value="export">导出 MD</button>
+  <button class="abtn abtn--danger" type="submit" name="bulk" value="del"
+          onclick="return confirm(\'选中的文章会连文件一起删除，确定？\')">批量删除</button>
+  <span class="abulk__n" data-bulk-n>已选 0 篇</span>
+</form>
+<script>
+(function () {
+  var picks = Array.prototype.slice.call(document.querySelectorAll(".abulk-pick"));
+  var alls = Array.prototype.slice.call(document.querySelectorAll("[data-pick-all]"));
+  var form = document.querySelector("[data-bulk-form]");
+  var nEl = document.querySelector("[data-bulk-n]");
+  function sync() {
+    var on = picks.filter(function (c) { return c.checked; }).length;
+    alls.forEach(function (a) {
+      a.checked = picks.length > 0 && on === picks.length;
+      a.indeterminate = on > 0 && on < picks.length;
+    });
+    if (nEl) nEl.textContent = "已选 " + on + " 篇";
+  }
+  alls.forEach(function (a) {
+    a.addEventListener("change", function () {
+      picks.forEach(function (c) { c.checked = a.checked; });
+      sync();
+    });
+  });
+  picks.forEach(function (c) { c.addEventListener("change", sync); });
+  if (form) form.addEventListener("submit", function (e) {
+    var on = picks.filter(function (c) { return c.checked; });
+    if (!on.length) { e.preventDefault(); alert("先勾上要操作的文章。"); return; }
+    Array.prototype.slice.call(form.querySelectorAll(\'input[name="pick[]"]\'))
+      .forEach(function (i) { i.remove(); });
+    on.forEach(function (c) {
+      var i = document.createElement("input");
+      i.type = "hidden"; i.name = "pick[]"; i.value = c.value;
+      form.appendChild(i);
+    });
+  });
+  sync();
+})();
+</script>'
     . adm_bottom();

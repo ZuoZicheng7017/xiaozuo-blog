@@ -184,6 +184,39 @@ function adm_bottom(): string
 </html>';
 }
 
+/**
+ * 今日新评论摘要：后台首页一眼看到今天多了几条、其中几条待审。
+ * 只读 comments/data.json，不联网、不写文件，读不到就安静跳过。
+ */
+function adm_comment_hint(): string
+{
+    $f = SITE_ROOT . '/comments/data.json';
+    if (!is_file($f)) {
+        return '';
+    }
+    $all = cmt_load($f);
+    $today = date('Y-m-d');
+    $n = 0;
+    $pend = 0;
+    foreach ($all['items'] as $list) {
+        foreach ($list as $c) {
+            if (!isset($c['t']) || date('Y-m-d', (int) $c['t']) !== $today) {
+                continue;
+            }
+            $n++;
+            if (cmt_state($c) === 'pend') {
+                $pend++;
+            }
+        }
+    }
+    if ($n === 0) {
+        return '';
+    }
+    return '<div class="abnote"><span>今天有 ' . $n . ' 条新评论'
+        . ($pend > 0 ? '，其中 ' . $pend . ' 条待审' : '')
+        . '。</span><a href="comments.php?tab=' . ($pend > 0 ? 'pend' : 'pub') . '">去看看</a></div>';
+}
+
 function adm_flash_html(): string
 {
     $f = adm_flash();
