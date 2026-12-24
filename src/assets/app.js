@@ -1232,6 +1232,111 @@
     });
   });
 
+  /* ---------- 复制指定文本（引用格式） ---------- */
+  function copyPlain(txt, btn) {
+    var tx = btn.querySelector("span");
+    var label = tx ? tx.textContent : "";
+    function done() {
+      btn.classList.add("is-on");
+      if (tx) tx.textContent = "已复制";
+      setTimeout(function () {
+        btn.classList.remove("is-on");
+        if (tx) tx.textContent = label;
+      }, 1600);
+    }
+    function fallback() {
+      var ta = d.createElement("textarea");
+      ta.value = txt;
+      ta.setAttribute("readonly", "");
+      ta.style.cssText = "position:fixed;top:-40px;left:0;opacity:0";
+      d.body.appendChild(ta);
+      ta.select();
+      try { d.execCommand("copy"); done(); } catch (e) {}
+      d.body.removeChild(ta);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(done, fallback);
+    } else {
+      fallback();
+    }
+  }
+  $$("[data-copy-text]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      copyPlain(btn.getAttribute("data-copy-text") || "", btn);
+    });
+  });
+
+  /* ---------- 稍后读：只存本机浏览器，不上传、不建账号 ---------- */
+  (function () {
+    var KEY = "xz-later";
+    var box = $("[data-later]");
+    var list = $("[data-later-list]");
+    var clear = $("[data-later-clear]");
+    var toggles = $$("[data-later-toggle]");
+
+    function load() {
+      try { var a = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(a) ? a : []; }
+      catch (e) { return []; }
+    }
+    function save(a) {
+      try { localStorage.setItem(KEY, JSON.stringify(a.slice(-50))); } catch (e) {}
+    }
+    function sync() {
+      var items = load();
+      toggles.forEach(function (b) {
+        var slug = b.getAttribute("data-later-toggle");
+        var on = items.some(function (x) { return x.s === slug; });
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+        b.classList.toggle("is-on", on);
+        var tx = b.querySelector("span");
+        if (tx) tx.textContent = on ? "已收藏" : "稍后读";
+      });
+      if (!box || !list) return;
+      list.innerHTML = "";
+      if (!items.length) { box.hidden = true; return; }
+      box.hidden = false;
+      items.slice().reverse().forEach(function (x) {
+        var li = d.createElement("li");
+        li.className = "later__i";
+        var a = d.createElement("a");
+        a.href = x.u || "#";
+        a.textContent = x.t || x.s;
+        a.addEventListener("click", function () { d.body.classList.remove("nav-open"); });
+        var del = d.createElement("button");
+        del.type = "button";
+        del.className = "later__del";
+        del.textContent = "×";
+        del.setAttribute("aria-label", "移除 " + (x.t || x.s));
+        del.addEventListener("click", function () {
+          save(load().filter(function (y) { return y.s !== x.s; }));
+          sync();
+        });
+        li.appendChild(a);
+        li.appendChild(del);
+        list.appendChild(li);
+      });
+    }
+    toggles.forEach(function (b) {
+      b.addEventListener("click", function () {
+        var slug = b.getAttribute("data-later-toggle") || "";
+        if (!slug) return;
+        var on = b.getAttribute("aria-pressed") === "true";
+        var items = load().filter(function (x) { return x.s !== slug; });
+        if (!on) {
+          items.push({
+            s: slug,
+            t: b.getAttribute("data-later-title") || slug,
+            u: b.getAttribute("data-later-url") || ""
+          });
+        }
+        save(items);
+        sync();
+      });
+    });
+    if (clear) clear.addEventListener("click", function () { save([]); sync(); });
+    sync();
+  })();
+
   /* ---------- 复制这篇的地址 ---------- */
   $$("[data-copy-link]").forEach(function (btn) {
     var tx = btn.querySelector("span");

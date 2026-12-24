@@ -47,6 +47,7 @@ const ICONS = [
     'plus'   => '<circle cx="12" cy="12" r="8.6"/><path d="M12 8.2v7.6M8.2 12h7.6"/>',
     'link'   => '<path d="M10.2 13.8a3.8 3.8 0 0 0 5.4 0l3-3a3.8 3.8 0 0 0-5.4-5.4L11.8 6.8"/><path d="M13.8 10.2a3.8 3.8 0 0 0-5.4 0l-3 3a3.8 3.8 0 0 0 5.4 5.4l1.4-1.4"/>',
     'img'    => '<rect x="3.4" y="4.6" width="17.2" height="14.8" rx="2"/><circle cx="8.6" cy="9.8" r="1.7"/><path d="m4 17.6 4.6-4.6 3.2 3.2 3.2-3.2 4.8 4.8"/>',
+    'bookmark' => '<path d="M6.4 4h11.2a1 1 0 0 1 1 1v15.2L12 16l-6.6 4.2V5a1 1 0 0 1 1-1Z"/>',
 ];
 
 function icon(string $n, int $sz = 16, string $cls = ''): string
@@ -475,6 +476,11 @@ HTML
     <nav class="anav">
       ' . cat_items($p, $sum) . '
     </nav>
+    <section class="later" data-later hidden>
+      <p class="aside__sep">稍后读<span>LATER</span></p>
+      <ul class="later__list" data-later-list></ul>
+      <button type="button" class="later__clear" data-later-clear>清空清单</button>
+    </section>
   </div>
 </div>';
 }

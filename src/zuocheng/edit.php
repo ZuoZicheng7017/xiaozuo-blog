@@ -499,12 +499,14 @@ echo adm_top($is_new ? '写新的' : '编辑', $is_new ? 'new' : '')
       <div class="mdbar__tools">
         <button type="button" class="mdt" data-md="bold" title="加粗 Ctrl+B"><b>B</b></button>
         <button type="button" class="mdt" data-md="italic" title="斜体 Ctrl+I"><i>I</i></button>
+        <button type="button" class="mdt" data-md="strike" title="删除线"><s>S</s></button>
         <span class="mdbar__sep"></span>
         <button type="button" class="mdt" data-md="h2" title="二级标题（自动进目录）">H2</button>
         <button type="button" class="mdt" data-md="h3" title="三级标题（目录子项）">H3</button>
         <span class="mdbar__sep"></span>
         <button type="button" class="mdt" data-md="ul" title="无序列表">• 列表</button>
         <button type="button" class="mdt" data-md="ol" title="有序列表">1. 列表</button>
+        <button type="button" class="mdt" data-md="task" title="任务清单">清单</button>
         <button type="button" class="mdt" data-md="quote" title="引用">引用</button>
         <span class="mdbar__sep"></span>
         <button type="button" class="mdt" data-md="code" title="行内代码">&lt;/&gt;</button>
@@ -548,8 +550,10 @@ echo adm_top($is_new ? '写新的' : '编辑', $is_new ? 'new' : '')
         <div class="mdcheat__row"><code>### 小节标题</code><span>三级标题，目录子项</span><button type="button" data-md="h3">插入</button></div>
         <div class="mdcheat__row"><code>**加粗文字**</code><span>加粗重点</span><button type="button" data-md="bold">插入</button></div>
         <div class="mdcheat__row"><code>*斜体文字*</code><span>斜体强调</span><button type="button" data-md="italic">插入</button></div>
+        <div class="mdcheat__row"><code>~~已废弃内容~~</code><span>删除线，标注旧方法</span><button type="button" data-md="strike">插入</button></div>
         <div class="mdcheat__row"><code>- 列表项</code><span>无序列表</span><button type="button" data-md="ul">插入</button></div>
         <div class="mdcheat__row"><code>1. 列表项</code><span>有序列表，写步骤</span><button type="button" data-md="ol">插入</button></div>
+        <div class="mdcheat__row"><code>- [ ] 待办项 / - [x] 已完成</code><span>任务清单，只读打勾</span><button type="button" data-md="task">插入</button></div>
         <div class="mdcheat__row"><code>&gt; 引用一句话</code><span>引用或提醒</span><button type="button" data-md="quote">插入</button></div>
         <div class="mdcheat__row"><code>`代码`</code><span>行内代码 / 命令</span><button type="button" data-md="code">插入</button></div>
         <div class="mdcheat__row"><code>```php ... ```</code><span>代码块，带复制按钮</span><button type="button" data-md="cb">插入</button></div>

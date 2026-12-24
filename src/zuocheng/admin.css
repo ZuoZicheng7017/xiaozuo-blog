@@ -808,3 +808,47 @@ html[data-theme="dark"] .diff__l.is-add { color: #8ce6a8; }
   .mdt { padding: 0 6px; font-size: 12px; }
   .mdbar__sep { margin: 0 1px; }
 }
+
+/* 发布日历 */
+.cal {
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden;
+}
+.cal__hd {
+  display: grid; grid-template-columns: repeat(7, 1fr);
+  background: var(--card-2); border-bottom: 1px solid var(--line);
+}
+.cal__hd span { padding: 10px 12px; font-size: 12px; font-weight: 700; color: var(--ink-3); }
+.cal__grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+.cal__cell {
+  min-height: 104px; padding: 8px;
+  border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
+}
+.cal__cell:nth-child(7n) { border-right: none; }
+.cal__cell--blank { background: var(--card-2); }
+.cal__cell.is-today { background: var(--grad-soft); }
+.cal__d { margin: 0 0 6px; font: 600 12px/1 var(--mono); color: var(--ink-2); }
+.cal__d i { margin-left: 6px; font: 400 10px/1.4 var(--mono); font-style: normal; color: var(--info); }
+.cal__items { display: grid; gap: 4px; }
+.cal__item {
+  display: block; padding: 4px 6px; border-radius: 6px;
+  background: var(--card-2); border-left: 2px solid var(--info);
+  text-decoration: none; color: var(--ink);
+}
+.cal__item em { display: block; font: 400 10px/1.4 var(--mono); font-style: normal; color: var(--info); }
+.cal__item span {
+  display: block; font-size: 11.5px; line-height: 1.4;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cal__item.is-future { border-left-color: var(--c3); }
+.cal__item.is-future em { color: var(--c3); }
+.cal__item.is-draft { border-left-color: var(--ink-3); }
+.cal__item.is-draft em { color: var(--ink-3); }
+.cal__item.is-hidden { border-left-color: var(--danger); }
+.cal__item.is-hidden em { color: var(--danger); }
+.cal__item:hover { background: var(--grad-soft); }
+@media (max-width: 760px) {
+  .cal__cell { min-height: 74px; padding: 5px; }
+  .cal__hd span { padding: 8px 4px; text-align: center; }
+  .cal__item span { font-size: 11px; }
+}

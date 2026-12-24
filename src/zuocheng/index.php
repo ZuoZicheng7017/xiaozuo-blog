@@ -376,6 +376,7 @@ echo adm_top('文章', 'list')
       . '写完保存就出现在站点上，不用重新上传。</p>
     </div>
     <div class="ahead__act">
+      <a class="abtn abtn--ghost" href="calendar.php" title="按月查看发布与定时排期">发布日历</a>
       <a class="abtn abtn--ghost" href="health.php" title="只读检查目录权限、备份、登录失败记录等">站点体检</a>
       <a class="abtn abtn--ghost" href="restore.php" title="导出备份，或把以前导出的 zip 传回来恢复">备份与恢复</a>
       <form method="post" action="index.php" class="ainline"

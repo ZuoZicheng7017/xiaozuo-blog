@@ -43,6 +43,96 @@ function hz_size(int $b): string
     return $b . ' B';
 }
 
+/**
+ * 反向巡检：文章正文里引用的图片与站内链接是否真实存在。
+ * 文章页位于 /posts/{slug}.html，所以 ../xxx 要相对 /posts/ 解析到站点根。
+ * 只读，遇到代码围栏直接跳过，最多返回 30 条明细避免撑爆页面。
+ */
+function hz_ref_check(): array
+{
+    $files = glob(CONTENT_DIR . '/*.md') ?: [];
+    $broken = [];
+    $total = 0;
+
+    foreach ($files as $file) {
+        $slug = basename($file, '.md');
+        if ($slug === 'site-log') {
+            continue;
+        }
+        $lines = file($file, FILE_IGNORE_NEW_LINES) ?: [];
+        $fence = false;
+        foreach ($lines as $line) {
+            $trim = trim($line);
+            if (str_starts_with($trim, '```') || str_starts_with($trim, '~~~')) {
+                $fence = !$fence;
+                continue;
+            }
+            if ($fence) {
+                continue;
+            }
+            // 先抽图片，再把图片语法剥掉，避免同一段被当成普通链接重复扫
+            if (preg_match_all('/!\[[^\]]*\]\(([^)\s]+)\)/u', $line, $im)) {
+                foreach ($im[1] as $href) {
+                    $why = hz_ref_missing($href);
+                    if ($why !== null) {
+                        $total++;
+                        if (count($broken) < 30) {
+                            $broken[] = $slug . '.md → 图片 ' . $href . '（' . $why . '）';
+                        }
+                    }
+                }
+                $line = preg_replace('/!\[[^\]]*\]\([^)\s]+\)/u', '', $line) ?? $line;
+            }
+            if (preg_match_all('/(?<!!)\[[^\]]+\]\(([^)\s]+)\)/u', $line, $lk)) {
+                foreach ($lk[1] as $href) {
+                    $why = hz_ref_missing($href);
+                    if ($why !== null) {
+                        $total++;
+                        if (count($broken) < 30) {
+                            $broken[] = $slug . '.md → 链接 ' . $href . '（' . $why . '）';
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return [$total, $broken];
+}
+
+/** 返回缺失原因，或 null 表示目标存在 / 无需检查 */
+function hz_ref_missing(string $href): ?string
+{
+    $href = trim($href, '<>');
+    if ($href === '' || str_starts_with($href, '#')
+        || preg_match('#^(?:https?:|//|mailto:|tel:|data:)#i', $href)) {
+        return null;
+    }
+    $href = rawurldecode(explode('#', explode('?', $href, 2)[0], 2)[0]);
+    $href = str_replace('\\', '/', $href);
+    if ($href === '') {
+        return null;
+    }
+
+    if (str_starts_with($href, '/')) {
+        $path = SITE_ROOT . $href;
+    } elseif (preg_match('#^(?:\.\./)+#', $href)) {
+        $path = SITE_ROOT . '/' . ltrim(preg_replace('#^(?:\.\./)+#', '', $href) ?? '', '/');
+    } else {
+        $path = SITE_ROOT . '/posts/' . $href;
+    }
+
+    // 伪静态文章地址 /posts/xxx.html 对应的是 content/xxx.md
+    if (preg_match('#^' . preg_quote(SITE_ROOT . '/posts/', '#') . '([^/]+)\.html$#', $path, $m)) {
+        return is_file(CONTENT_DIR . '/' . $m[1] . '.md') ? null : '找不到对应文章';
+    }
+    // 下载源文 /md/xxx.md 同样来自 content/
+    if (preg_match('#^' . preg_quote(SITE_ROOT . '/md/', '#') . '([^/]+)\.md$#', $path, $m)) {
+        return is_file(CONTENT_DIR . '/' . $m[1] . '.md') ? null : '找不到对应 MD 源文';
+    }
+
+    return is_file($path) ? null : '文件不存在';
+}
+
 $rows = [];
 $add = static function (string $name, string $state, string $detail, string $fix = '') use (&$rows): void {
     $rows[] = ['name' => $name, 'state' => $state, 'detail' => $detail, 'fix' => $fix];
@@ -155,6 +245,15 @@ $cmt = cmt_counts(cmt_load(SITE_ROOT . '/comments/data.json'));
 $add('评论状态', $cmt['pend'] >= 10 ? 'warn' : 'ok',
     '已发布 ' . $cmt['pub'] . ' 条，待审 ' . $cmt['pend'] . ' 条，垃圾 ' . $cmt['spam'] . ' 条。',
     $cmt['pend'] >= 10 ? '待审堆积了，去评论页过一遍。' : '');
+
+// ---------------------------------------------------------------- 文章引用完整性
+[$ref_total, $ref_broken] = hz_ref_check();
+$add('文章引用完整性', $ref_total > 0 ? 'warn' : 'ok',
+    $ref_total === 0
+        ? '已扫完全部文章正文里的图片与站内链接，没有失效引用。'
+        : '发现 ' . $ref_total . ' 处失效引用：' . implode('；', $ref_broken)
+          . ($ref_total > count($ref_broken) ? '（还有 ' . ($ref_total - count($ref_broken)) . ' 处略）' : ''),
+    $ref_total > 0 ? '按上面的文章与路径核对：补回图片、改正链接，或在 inc/redirects.php 里为改过名的文章补 301。' : '');
 
 // ---------------------------------------------------------------- 运行环境
 $exts = [];

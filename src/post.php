@@ -219,6 +219,8 @@ if ($post['draft']) {
 // 分享卡：第一次访问这页时现画一张，之后命中文件；没有 GD 就回退通用图
 og_ensure($post['slug'], $post['title'], $post['cat'], $post['date'], $post['read']);
 $og_img = is_file(og_path($post['slug'])) ? '/assets/og/' . $post['slug'] . '.png' : null;
+$post_url = DOMAIN . '/posts/' . $slug . '.html';
+$cite = '《' . $post['title'] . '》— ' . SITE_NAME . '，' . $post['date'] . '，' . $post_url;
 
 echo head(
     e($post['title'] . ' - ' . SITE_NAME),
@@ -276,6 +278,11 @@ echo head(
 
         <div class="afoot">
           <div class="afoot__tags">' . $tags . '
+            <button type="button" class="afoot__md afoot__later" data-later-toggle="' . e($post['slug']) . '"'
+    . ' data-later-title="' . e($post['title']) . '"'
+    . ' data-later-url="' . e($post_url) . '"'
+    . ' aria-pressed="false" title="收藏到本机浏览器的稍后读清单">'
+    . icon('bookmark', 12) . '<span>稍后读</span></button>
             <a class="afoot__md" href="../md/' . e($post['slug']) . '.md" download title="下载这篇的 Markdown 源文件">'
     . icon('pen', 12) . 'MD 源文</a>'
     . (auth_logged() ? '<a class="afoot__md" href="../zuocheng/edit.php?slug=' . rawurlencode($post['slug']) . '">'
@@ -308,6 +315,13 @@ echo head(
               <span class="sharebox__hint">扫码在手机上打开</span>
             </div>
           </div>
+        </div>
+        <div class="ccbox">
+          <p class="ccbox__h">版权与引用 · CITE</p>
+          <p class="ccbox__t">本文由 <b>' . e(SITE_NAME) . '</b> 发表于 ' . e($post['date']) . '，转载请注明出处。</p>
+          <p class="ccbox__cite">' . e($cite) . '</p>
+          <button type="button" class="ccbox__cp" data-copy-text="' . e($cite) . '">'
+    . icon('link', 12) . '<span>复制引用</span></button>
         </div>
       </article>
 ' . $rel_html . '

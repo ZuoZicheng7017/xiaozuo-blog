@@ -38,6 +38,26 @@ function s_snip(string $text, string $q, int $len = 110): string
 }
 
 /** 一个词在文本里出现几次（封顶 5 次，避免长文靠重复堆分） */
+/** 从真实搜索记录里取高频词：同次数时「没搜到」的优先露出 */
+function s_hot_terms(int $limit = 8, string $exclude = ''): array
+{
+    $rows = [];
+    foreach (qlog_all() as $term => $r) {
+        $term = trim((string) $term);
+        $len = mb_strlen($term, 'UTF-8');
+        if ($len < 2 || $len > 20 || str_contains($term, ' ')
+            || !preg_match('/[\p{Han}\p{L}\p{N}]/u', $term)) {
+            continue;
+        }
+        if ($exclude !== '' && mb_strtolower($term, 'UTF-8') === mb_strtolower($exclude, 'UTF-8')) {
+            continue;
+        }
+        $rows[] = [$term, (int)($r['n'] ?? 0), (int)($r['h'] ?? 0)];
+    }
+    usort($rows, fn($a, $b) => [$b[1], $a[2], $a[0]] <=> [$a[1], $b[2], $b[0]]);
+    return array_slice(array_column($rows, 0), 0, $limit);
+}
+
 function s_count(string $hay, string $needle): int
 {
     if ($hay === '' || $needle === '') {
@@ -138,9 +158,25 @@ foreach ($results as $r) {
         </li>';
 }
 
+$hot = '';
+if (!$has || !$results) {
+    $terms = s_hot_terms(8, $q);
+    if (!$terms) {
+        $terms = ['装机', '样式', '表格', 'Windows'];
+    }
+    $hot = '<div class="shot"><p class="shot__h">' . ($has ? '试试这些词' : '大家都在搜')
+        . '</p><div class="shot__list">';
+    foreach ($terms as $t) {
+        $hot .= '<a href="search.html?q=' . rawurlencode($t) . '">' . e($t) . '</a>';
+    }
+    $hot .= '</div></div>';
+}
+
 $msg = '';
 if (!$has) {
-    $msg = '<p class="sres__hint">输入关键词回车。标题、摘要、标签和正文会一起搜，比如「装机」「样式」「表格」。</p>';
+    $msg = '<p class="sres__hint">输入关键词回车。标题、摘要、标签和正文会一起搜。</p>' . $hot;
+} elseif (!$results) {
+    $none .= $hot;
 }
 
 echo head(

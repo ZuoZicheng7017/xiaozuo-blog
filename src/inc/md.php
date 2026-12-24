@@ -169,6 +169,7 @@ function md_inline(string $s): string
     // href="https://…"，再包一层就成了嵌套的 a 标签。
     $t = preg_replace('#(?<![\w"\'=/>])(https?://[^\s<>"\'）)，。、]+)#u',
         '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>', $t);
+    $t = preg_replace('/~~([^~]+)~~/u', '<del>$1</del>', $t);
     $t = preg_replace('/\*\*([^*]+)\*\*/u', '<b>$1</b>', $t);
     $t = preg_replace('/\*([^*]+)\*/u', '<em>$1</em>', $t);
     $t = preg_replace_callback('/\x02(\d+)\x02/', function ($m) use (&$spans) {
@@ -359,6 +360,24 @@ function md_to_html(string $md, string $prefix = 'sec'): array
             if (count($rows) >= 2) {
                 $out[] = md_table($rows);
             }
+            continue;
+        }
+
+        // 任务清单：- [ ] 待办 / - [x] 已完成。只读复选框，不提供保存不了的假交互
+        if (preg_match('/^-\s+\[([ xX])\]\s+/u', $s)) {
+            $flush();
+            $items = [];
+            while ($i < $n) {
+                $cur = trim($lines[$i]);
+                if (!preg_match('/^-\s+\[([ xX])\]\s*(.*)$/u', $cur, $mm)) {
+                    break;
+                }
+                $done = strtolower($mm[1]) === 'x';
+                $items[] = '        <li class="task' . ($done ? ' is-done' : '') . '">'
+                    . md_inline($mm[2]) . '</li>';
+                $i++;
+            }
+            $out[] = "<ul class=\"tasklist\">\n" . implode("\n", $items) . "\n      </ul>";
             continue;
         }
 

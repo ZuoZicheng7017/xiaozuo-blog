@@ -25,11 +25,13 @@
   var T = {
     bold:  { pre: '**', post: '**', ph: '加粗文字' },
     italic:{ pre: '*',  post: '*',  ph: '斜体文字' },
+    strike:{ pre: '~~', post: '~~', ph: '已废弃内容' },
     code:  { pre: '`',  post: '`',  ph: '代码' },
     h2:    { block: '## 小标题',              pick: '小标题' },
     h3:    { block: '### 小节标题',            pick: '小节标题' },
     ul:    { block: '- 列表项',               pick: '列表项' },
     ol:    { block: '1. 列表项',              pick: '列表项' },
+    task:  { block: '- [ ] 待办项',           pick: '待办项' },
     quote: { block: '> 引用一句话',            pick: '引用一句话' },
     cb:    { block: '```php\n// 把命令或代码写在这里\n```', pick: '把命令或代码写在这里' },
     link:  { pre: '[', post: '](https://example.com)', ph: '链接文字' },
