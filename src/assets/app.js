@@ -963,10 +963,8 @@
 
     function offlineNote() {
       cBox.classList.add("is-off");
-      if (cEmpty) {
-        cEmpty.textContent = "评论要靠 PHP 接口，本地直接打开文件时用不了。" +
-          "把整个文件夹传到主机后，这里会自动生效。";
-      }
+      // 只给访客一句必要提醒，不解释部署方式；空态沿用页面原本的文案
+      note("加载失败，稍后再试。", "err");
       if (cSend) cSend.disabled = true;
       setCount(0);
     }
@@ -1052,7 +1050,7 @@
     if (cForm) {
       cForm.addEventListener("submit", function (e) {
         e.preventDefault();
-        if (offline) { note("本地预览不执行 PHP，传上去就能用。", "warn"); return; }
+        if (offline) { note("暂时无法提交，稍后再试。", "warn"); return; }
 
         var fd = new FormData(cForm);
         var name = (fd.get("name") || "").toString().trim();
@@ -1077,11 +1075,11 @@
           .then(function (r) {
             return r.text().then(function (t) {
               try { return JSON.parse(t); }
-              catch (err) { throw new Error("接口没有返回 JSON，PHP 可能没跑起来"); }
+              catch (err) { throw new Error("提交失败，稍后再试。"); }
             });
           })
           .then(function (j) {
-            if (!j.ok) throw new Error(j.err || "提交失败");
+            if (!j.ok) throw new Error(j.err || "提交失败，稍后再试。");
             if (j.dup) {
               cForm.reset();
               setReply(null);

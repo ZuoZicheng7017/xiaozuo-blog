@@ -1999,7 +1999,7 @@ html[data-theme="dark"] .rel__i:hover .rel__body strong { color: var(--info-lt);
   color: var(--ink-3); opacity: .85;
 }
 
-/* 离线 / 本地预览 */
+/* 评论不可用状态 */
 .cmt.is-off .cmt__form { opacity: .72; }
 .cmt.is-off .cmt__empty { color: var(--ink-2); }
 .cmt.is-err .cmt__field input,

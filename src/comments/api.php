@@ -42,7 +42,7 @@ $all    = cmt_load($DATA);
 if ($method === 'GET') {
     $slug = isset($_GET['slug']) ? (string) $_GET['slug'] : '';
     if (!preg_match('/^[a-z0-9-]{1,64}$/', $slug)) {
-        bad('slug 不合法');
+        bad('页面地址不对');
     }
     // 待审和垃圾不出去，计数也只算能看的
     $list = [];
@@ -97,7 +97,7 @@ if (!is_array($in)) {
 
 $slug = cmt_txt(isset($in['slug']) ? $in['slug'] : '', 64);
 if (!preg_match('/^[a-z0-9-]{1,64}$/', $slug)) {
-    bad('文章地址不合法');
+    bad('这篇暂时不能评论');
 }
 
 // 蜜罐：真人看不到这个框，填了就按成功返回，不写库
@@ -145,7 +145,7 @@ foreach ($all['items'] as $one) {
     $total_all += count($one);
 }
 if ($total_all >= CMT_MAX_TOTAL) {
-    bad('评论总量已经到上限，先让站主清一清。', 507);
+    bad('评论暂时满了，过会儿再来吧。', 507);
 }
 
 // 同一 IP 每天的发帖配额
@@ -231,7 +231,7 @@ if (count($all['day']) > 300) {
 }
 
 if (!cmt_save($DATA, $all)) {
-    bad('保存失败，检查 comments 目录是否可写', 500);
+    bad('没能发出去，稍后再试。', 500);
 }
 
 // 待审和垃圾统一回一句「已收到」：机器人拿不到任何反馈，
